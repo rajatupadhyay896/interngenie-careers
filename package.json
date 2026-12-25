@@ -1,5 +1,20 @@
 {
- "name":"interngenie-careers","private":true,
- "scripts":{"build":"cp node_modules/pdfjs-dist/build/pdf.min.mjs node_modules/pdfjs-dist/build/pdf.worker.min.mjs node_modules/mammoth/mammoth.browser.min.js public/"},
- "dependencies":{"pdfjs-dist":"^5.4.624","mammoth":"^1.11.0"}
+  "name": "interngenie-careers",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "collect": "node collector/run.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist-mono": "^5.2.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource/instrument-serif": "^5.2.0",
+    "imapflow": "^1.0.0",
+    "mailparser": "^3.7.0",
+    "mammoth": "^1.11.0",
+    "pdfjs-dist": "^5.4.624"
+  }
 }
