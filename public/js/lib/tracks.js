@@ -26,14 +26,14 @@ export const skills=[...new Set(tracks.flatMap(t=>t[5].split('|')).concat(['Matp
 export function detect(s){return skills.filter(k=>(aliases[k]||new RegExp('\\b'+k+'\\b','i')).test(s))}
 const workSignals=[
 /\b(m&[aA]|mergers? (?:and|&) acquisitions?|investment banking|deal (?:execution|advisory|origination)|pitch ?books?|comparable compan\w*|capital markets?|transaction advisory|ipo[s]?|leveraged buyouts?)\b/i,
-/\b(credit(?:worthiness)?|risk (?:management|assessment|analysis|models?|monitoring|limits?|analytics|reporting)|(?:market|credit|liquidity|financial|operational|portfolio|counterparty) risk|stress test\w*|underwrit\w*|loan portfolios?|probability of default)\b/i,
+/\b(credit(?:worthiness)?|risk (?:management|assessment|analysis|models?|monitoring|limits?|analytics|reporting|research|advisory|consulting)|financial services risk|risk (?:process\w* )?and controls?|(?:market|credit|liquidity|financial|operational|portfolio|counterparty) risk|stress test\w*|underwrit\w*|loan portfolios?|probability of default)\b/i,
 /\b(actuari\w+|loss reserving|claims? (?:frequency|severity)|insurance pricing|mortality analysis|reinsurance pricing|actuarial reserv\w*)\b/i,
 /\b(economic[s]?|macroeconomic\w*|econometric\w*|economic research|economic policy|inflation|policy research|economic indicators?|monetary policy|gdp|causal inference)\b/i,
 /\b(equity (?:research|analysis|valuation)|stock (?:analysis|research|valuation)|fundamental analysis|earnings (?:calls?|models?|reports?)|dcf|company valuation|investment research|listed companies|equities)\b/i,
 /\b(bonds?|yield curves?|fixed income|debt markets?|debt securities|forex|fx|interest rate\w*|foreign exchange|debt instruments?)\b/i,
 /\b(sql|power ?bi|tableau|data analysis|data analytics|data visuali[sz]ation|interactive dashboards?|statistical analysis|data pipelines?|business intelligence|data cleaning|pandas|r programming|data modelling|data models?)\b/i,
 /\b(payment (?:flows?|systems?|transactions?|analytics|processing|reconciliation)|fraud (?:analysis|monitoring|detection)|digital lending|payments? data|financial technology|lending analytics|fintech analytics|transaction monitoring)\b/i,
-/\b(financial (?:data|statements?|reports?|reporting|performance|analysis|metrics?|planning|transactions?|information|forecast\w*|results?|projections?|operations)|balance sheets?|p&l|cash flows?|finance (?:team|operations|function|internship)|corporate finance|ratio analysis)\b/i,
+/\b(financial (?:data|statements?|reports?|reporting|performance|analysis|metrics?|planning|transactions?|information|forecast\w*|results?|projections?|operations)|balance sheets?|p&l|cash flows?|finance (?:team|operations|function|internship)|financial process\w*|corporate finance|ratio analysis)\b/i,
 /\b(private equity|venture capital|investment memos?|investment theses|investment thesis|deal sourcing|portfolio companies|cap tables?|startup investments?)\b/i,
 /\b(portfolio (?:analysis|management|performance|monitoring|allocation|construction)|fund (?:analysis|accounting|performance|operations)|asset allocation|wealth management|mutual funds?|investment advisory|investment portfolios?|asset management)\b/i,
 /\b(trading (?:desk|strategies|operations|systems)|derivatives|options pricing|futures contracts?|commodit(?:ies|y)|trade execution|technical analysis|equity markets?|securities trading)\b/i,

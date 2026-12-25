@@ -3,15 +3,15 @@ import { clean, early, indiaEligible } from '../public/js/lib/text.js'
 const UA = 'InternGenie/2.0 (+https://github.com/rajatupadhyay896/interngenie-careers)'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export async function getJson(url, init = {}, tries = 2) {
+export async function getJson(url, init = {}, tries = 4) {
   for (let i = 1; ; i++) {
     try {
       const r = await fetch(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...init.headers }, signal: AbortSignal.timeout(20000) })
       if (r.ok) return await r.json()
-      const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e
+      const e = new Error(`HTTP ${r.status}`); e.status = r.status; e.wait = Math.min(+r.headers.get('retry-after') || 0, 60) * 1000; throw e
     } catch (e) {
       if (i >= tries || (e.status && e.status < 500 && e.status !== 429)) throw e
-      await sleep(1500 * i)
+      await sleep(e.wait || (e.status === 429 ? 8000 * i : 1500 * i))
     }
   }
 }
@@ -25,8 +25,9 @@ async function pool(items, size, fn) {
 }
 
 // Runs one adapter per board. A failing board never hides the others, and is reported.
-async function boards(list, label, fn) {
-  const results = await pool(list, 6, async (b) => {
+async function boards(list, label, fn, width = 6, gap = 0) {
+  const results = await pool(list, width, async (b) => {
+    if (gap) await sleep(gap)
     const unit = `${label}:${typeof b === 'string' ? b : b.company}`
     try { return { unit, jobs: (await fn(b)).map((j) => ({ ...j, unit })) } } catch (e) { return { unit, error: e.message } }
   })
@@ -107,30 +108,6 @@ export const workday = (cfg) => boards(cfg.workday, 'workday', async ({ company,
   })
 })
 
-// Oracle Recruiting career sites (public candidate-experience API).
-export const oracle = (cfg) => boards(cfg.oracle, 'oracle', async ({ company, host, site }) => {
-  const api = `https://${host}/hcmRestApi/resources/latest`
-  const found = []
-  for (let offset = 0; offset < 200; offset += 25) {
-    const v = await getJson(`${api}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=${site},keyword=%22intern%22,limit=25,offset=${offset},sortBy=POSTING_DATES_DESC`)
-    const list = v.items?.[0]?.requisitionList || []
-    found.push(...list)
-    if (list.length < 25) break
-    await sleep(300)
-  }
-  const places = (j) => [j.PrimaryLocation, ...(j.secondaryLocations || []).map((l) => l.Name)].filter(Boolean).join('; ')
-  return pool(found.filter((j) => early.test(j.Title) && indiaEligible(places(j))), 3, async (j) => {
-    const v = await getJson(`${api}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${j.Id}%22,siteNumber=${site}`).catch(() => null)
-    const d = v?.items?.[0] || {}
-    return {
-      source: 'Oracle careers', company, title: j.Title, url: `https://${host}/hcmUI/CandidateExperience/en/sites/${site}/job/${j.Id}`,
-      location: places(j),
-      body: clean(['Responsibilities', d.ExternalDescriptionStr, d.ExternalResponsibilitiesStr, 'Qualifications', d.ExternalQualificationsStr].join('\n')) || clean(j.ShortDescriptionStr),
-      posted: j.PostedDate || null, deadline: d.ExternalPostedEndDate?.slice(0, 10) || null,
-    }
-  })
-})
-
 export const workable = (cfg) => boards(cfg.workable, 'workable', async (k) => {
   const v = await getJson(`https://apply.workable.com/api/v1/widget/accounts/${k}?details=true`)
   return v.jobs.filter((j) => early.test(j.title)).map((j) => ({
@@ -138,7 +115,7 @@ export const workable = (cfg) => boards(cfg.workable, 'workable', async (k) => {
     location: [j.city, j.state, j.country, j.telecommuting ? 'Remote' : ''].filter(Boolean).join('; '),
     body: clean(j.description), posted: j.published_on || null,
   }))
-})
+}, 1, 1500)
 
 export function mapUnstop(j) {
   const d = j.jobDetail || {}

@@ -62,7 +62,7 @@ export async function main(env = process.env) {
     if (e.code === 'ENOENT') return { records: [], health: {} }
     throw e
   })
-  const names = ['greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workday', 'oracle', 'workable', 'unstop', 'jobicy', 'adzuna']
+  const names = ['greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workday', 'workable', 'unstop', 'jobicy', 'adzuna']
   const settled = await Promise.all([...names.map((n) => S[n](cfg, env)), mail(env)])
   const results = Object.fromEntries([...names, 'email-alerts'].map((n, i) => [n, settled[i]]))
   const { records, health } = reconcile(previous, results)
