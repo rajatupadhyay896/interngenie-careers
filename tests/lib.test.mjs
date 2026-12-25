@@ -12,6 +12,7 @@ import { reconcile, idFor } from '../collector/run.mjs'
 import { parseAlert } from '../collector/mail.mjs'
 import { mapUnstop } from '../collector/sources.mjs'
 import { verify } from '../netlify/functions/ai.mjs'
+import { merge3 } from '../public/js/lib/sync.js'
 
 const profile = (extra = {}) => ({ have: [], faves: [], include: [], cv: [], examStatus: {}, otherCount: 0, saved: [], ...extra })
 const job = (body, title = 'Intern', extra = {}) => ({ title, body, company: 'Example', location: 'Navi Mumbai, India', url: 'https://x.example/1', ...extra })
@@ -209,4 +210,22 @@ test('CA and postgraduate conditions block students who lack them', async () => 
   assert.ok(!blocked(job('Finance Intern', work + 'Candidates pursuing CA, CFA or MBA may apply.')))
   assert.ok(!blocked(job('CA Article Trainee Internship', work), { ...bsc, examStatus: { 'CA Intermediate': 'passed' } }))
   assert.ok(!blocked(job('Accounting Intern', work + 'You have a postgraduate degree.'), { ...bsc, degree: 'MBA Finance' }))
+})
+
+test('merging keeps what each side changed', () => {
+  const base = { name: 'A', city: 'Pune', saved: [{ url: 'u1', title: 'One' }, { url: 'u2', title: 'Two' }] }
+  const here = { name: 'A B', city: 'Pune', saved: [{ url: 'u3', title: 'Three' }, { url: 'u1', title: 'One', notes: 'called' }] }
+  const there = { name: 'A', city: 'Mumbai', saved: [{ url: 'u4', title: 'Four' }, { url: 'u1', title: 'One' }, { url: 'u2', title: 'Two' }] }
+  const out = merge3(base, here, there)
+  assert.equal(out.name, 'A B')
+  assert.equal(out.city, 'Mumbai')
+  // Removed here (u2) stays removed, added on either side stays, edits here win.
+  assert.deepEqual(out.saved.map((s) => s.url), ['u3', 'u4', 'u1'])
+  assert.equal(out.saved[2].notes, 'called')
+})
+
+test('merging never drops a resume the other side does not have', () => {
+  const base = { cv: [] }
+  assert.deepEqual(merge3(base, { cv: ['Asha', '', 'B.Com'] }, { cv: [], name: 'Asha' }), { cv: ['Asha', '', 'B.Com'], name: 'Asha' })
+  assert.deepEqual(merge3(base, { cv: [] }, { cv: ['Asha'] }).cv, ['Asha'])
 })

@@ -10,12 +10,16 @@ const field = (key, label, extra = '') => html`<label class="field"><span class=
 const check = (change, value, label, on) => html`<label class="check"><input type="checkbox" data-change="${change}" data-value="${value}" ${on ? 'checked' : ''}>${label}</label>`
 
 export function profilePage() {
-  const p = state.profile
+  const p = state.profile, src = p.resumeSource
+  const kept = p.cv.slice(1).some((s) => String(s || '').trim())
+  const where = !state.session ? 'kept in this browser' : p.resumeFile ? 'original file stored privately' : src?.fileFailed ? 'text saved, original file not stored' : 'saved to your account'
   return html`<div class="head"><div><p class="label">${state.session ? state.session.user.email : 'Guest · saved in this browser'}</p><h1>Profile</h1><p>What matching reads. Every extracted value is yours to correct.</p></div></div>
   <div class="stack">
     <div class="panel"><div class="title"><h3>Resume</h3><span class="label">PDF, DOCX, TXT · 5 MB</span></div><div class="pad stack">
-      <input type="file" aria-label="Resume file" accept=".pdf,.docx,.txt" data-change="resume-file">
-      <div class="row"><button data-action="paste-resume">Paste text instead</button>${p.cv.some(Boolean) && html`<button data-action="go" data-to="resume">Open Resume studio</button>`}${p.resumeFile && html`<span class="small faint">Stored privately: ${p.resumeFile.name}</span>`}</div>
+      ${kept && html`<div class="row" id="resume-saved"><span class="mark ok">✓ Saved</span><span class="small soft">${src ? `${src.name} · ${date(src.at)} · ` : ''}${where}</span></div>
+      <div class="saved-cv" tabindex="0" aria-label="Saved resume text">${resumeText(p.cv)}</div>`}
+      <label class="field"><span class="label">${kept ? 'Replace with a newer file' : 'Upload your resume'}</span><input type="file" accept=".pdf,.docx,.txt" data-change="resume-file"></label>
+      <div class="row"><button data-action="paste-resume">Paste text instead</button>${kept && html`<button data-action="go" data-to="resume">Edit in Resume studio</button>`}</div>
       <p class="small faint">Text is read on your device. ${state.session ? 'The reviewed text is saved to your account, and the file to your private storage folder.' : 'Sign in to keep it across devices.'}</p>
       <p id="read-status" role="status" class="small warn"></p></div></div>
     <div class="panel"><div class="title"><h3>Details</h3></div><div class="pad cols">
@@ -34,15 +38,17 @@ export function profilePage() {
   </div>`
 }
 
-export function reviewForm(r) {
-  const input = (key, label, value) => html`<label class="field"><span class="label">${label}</span><input name="${key}" value="${value}"></label>`
+export function reviewForm(r, p) {
+  // What the user already has wins; a differing value from the file is shown next to it.
+  const input = (key, label) => html`<label class="field"><span class="label">${label}</span><input name="${key}" value="${p[key] || r[key] || ''}">${p[key] && r[key] && p[key] !== r[key] && html`<span class="small faint">The file says ${r[key]}</span>`}</label>`
+  const offered = r.skills.filter((s) => !p.learning.includes(s))
   return html`<form data-submit="apply-resume" class="stack">
-    <p class="small soft">Check what was read. Saving replaces your current resume text.</p>
-    <div class="cols">${input('name', 'Name', r.name)}${input('email', 'Email', r.email)}${input('phone', 'Phone', r.phone)}${input('degree', 'Degree', r.degree)}${input('semester', 'Semester', r.semester)}${input('gradYear', 'Graduation year', r.gradYear)}${input('cgpa', 'CGPA', r.cgpa)}${input('city', 'City', r.city)}${input('languages', 'Languages', r.languages)}</div>
-    ${r.skills.length > 0 && html`<div><p class="label">Skills found · untick any you cannot show</p><div class="row" style="gap:14px">${r.skills.map((s) => html`<label class="check"><input type="checkbox" name="skill" value="${s}" checked>${s}</label>`)}</div></div>`}
+    <p class="small soft">Your resume is saved. Fix anything that was read wrongly, then press Save changes.</p>
+    <div class="cols">${input('name', 'Name')}${input('email', 'Email')}${input('phone', 'Phone')}${input('degree', 'Degree')}${input('semester', 'Semester')}${input('gradYear', 'Graduation year')}${input('cgpa', 'CGPA')}${input('city', 'City')}${input('languages', 'Languages')}</div>
+    ${offered.length > 0 && html`<div><p class="label">Skills found · untick any you cannot show</p><div class="row" style="gap:14px">${offered.map((s) => html`<label class="check"><input type="checkbox" name="skill" value="${s}" checked>${s}</label><input type="hidden" name="offered" value="${s}">`)}</div></div>`}
     ${Object.keys(r.exams).length > 0 && html`<div><p class="label">Exams mentioned · confirm each one</p><div class="stack">${Object.entries(r.exams).map(([k, s]) => html`<label class="check"><input type="checkbox" name="exam" value="${k}|${s}">${k}: ${statuses[s]}</label>`)}</div></div>`}
     <div>${fields.map((f, i) => html`<details ${i === 2 || i === 4 ? 'open' : ''}><summary class="label" style="cursor:pointer;padding:6px 0">${f}</summary><textarea name="part${i}" aria-label="${f}" style="min-height:80px">${r.cv[i]}</textarea></details>`)}</div>
-    <button class="primary">Save profile</button></form>`
+    <div class="actions"><button class="primary">Save changes</button><button type="button" data-action="close-modal">Close</button></div></form>`
 }
 
 const statusSelect = (k) => html`<select aria-label="Status for ${k}" data-change="exam" data-value="${k}" style="width:150px"><option value="">Not taken</option>${Object.entries(statuses).map(([v, l]) => html`<option value="${v}" ${state.profile.examStatus[k] === v ? 'selected' : ''}>${l}</option>`)}</select>`
@@ -85,8 +91,8 @@ function build() {
   const p = state.profile
   return html`<div class="cols">
     <div class="panel"><div class="title"><h3>Editor</h3></div><form class="pad stack" data-submit="save-cv" id="cvform">
-      ${fields.map((f, i) => html`<label class="field"><span class="label">${f}</span>${i < 2 ? html`<input name="part${i}" value="${p.cv[i] || ''}">` : html`<textarea name="part${i}" style="min-height:90px">${p.cv[i] || ''}</textarea>`}</label>`)}
-      <button class="primary">Save resume</button></form></div>
+      ${fields.map((f, i) => html`<label class="field"><span class="label">${f}</span>${i < 2 ? html`<input name="part${i}" data-change="cv-part" data-i="${i}" value="${p.cv[i] || ''}">` : html`<textarea name="part${i}" data-change="cv-part" data-i="${i}" style="min-height:90px">${p.cv[i] || ''}</textarea>`}</label>`)}
+      <div class="actions"><button class="primary">Save resume</button><span class="small faint">Also saves each time you leave a box.</span></div></form></div>
     <div class="stack">
       <div class="panel"><div class="title"><h3>Preview</h3><div class="row"><button data-action="print-cv">Export PDF</button><button data-action="download-cv">.txt</button></div></div><div class="pad sheet-preview" id="preview">${resumeText(p.cv) || 'Nothing yet.'}</div></div>
       <div class="panel"><div class="title"><h3>Versions</h3><span class="label">Up to 8</span></div>
