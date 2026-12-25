@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Save to InternGenie",
+  "version": "1.0.0",
+  "description": "Send the internship on the current tab to your InternGenie list. You review it before it is saved.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "Save to InternGenie" },
+  "background": { "service_worker": "background.js" }
+}

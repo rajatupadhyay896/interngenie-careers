@@ -162,3 +162,37 @@ test('AI quotes that are not in the source are discarded', () => {
   assert.equal(out.requirements[1].met, 'no')
   assert.equal(out.score, 50)
 })
+
+test('two students see different results from the same listings', async () => {
+  const { match } = await import('../public/js/lib/match.js')
+  const jobs = {
+    risk: { title: 'Risk Intern', company: 'A', location: 'Pune', body: 'Build credit risk models, monitor portfolio risk exposure and validate PD models using Python and SQL.' },
+    mkt: { title: 'Marketing Intern', company: 'B', location: 'Delhi', body: 'Plan social media campaigns and write content. Good communication needed.' },
+    ux: { title: 'Design Intern', company: 'C', location: 'Remote', body: 'Create wireframes and run usability testing in Figma.' },
+  }
+  const blank = { have: [], learning: [], faves: [], primary: [], include: [], custom: [], cv: [], examStatus: {} }
+  const finance = { ...blank, faves: [1], have: ['Python', 'SQL'] }
+  const marketer = { ...blank, include: ['marketing'], have: ['Communication'] }
+  const designer = { ...blank, custom: [{ name: 'UX design', words: 'wireframe, usability, wireframes' }], have: ['Figma'] }
+  assert.ok(match(jobs.risk, finance).score > 0)
+  assert.equal(match(jobs.mkt, finance).relevant, false)
+  assert.ok(match(jobs.mkt, marketer).score > 0, 'an opted-in family can be scored')
+  assert.ok(match(jobs.ux, designer).score > 0, 'a user-defined area and skill can be scored')
+  assert.equal(match(jobs.ux, finance).relevant, false)
+})
+
+test('a computer science degree is not read as commerce', async () => {
+  const { match } = await import('../public/js/lib/match.js')
+  const job = { title: 'Analyst Intern', company: 'A', location: 'Pune', body: 'Open to commerce students. Perform financial analysis and prepare valuation models.' }
+  const ok = (degree) => match(job, { degree, cv: [], examStatus: {} }).qualifications.some((q) => q.includes('Commerce'))
+  assert.equal(ok('B.Tech Computer Science'), false)
+  assert.equal(ok('B.Com (Hons.)'), true)
+  assert.equal(ok('Bachelor of Commerce'), true)
+})
+
+test('engineering and design titles stay hidden unless a student opts in', async () => {
+  const { excludedFamily } = await import('../public/js/lib/match.js')
+  for (const t of ['Engineer - Trainee, Structures', 'DRAM Security Internship', 'Research and Development Internship', 'IT Internship', 'Graphic Design Intern', 'Ui/ux Designer – Internship', 'Web based Application Development Internship']) assert.ok(excludedFamily(t), t)
+  for (const t of ['Data Engineer Internship', 'Machine Learning Engineer Internship', 'Summer Intern - Digital Risk Intern', 'Securities Analyst Intern', 'Business Analyst Internship']) assert.equal(excludedFamily(t), null, t)
+  assert.equal(excludedFamily('DRAM Security Internship', ['engineering']), null)
+})

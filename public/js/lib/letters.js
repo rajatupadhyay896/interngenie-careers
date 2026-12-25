@@ -23,7 +23,7 @@ export function email(job, p, matched = []) {
     subject: `Application: ${job.title} – ${me(p)}`.replace(/[\r\n]+/g, ' ').slice(0, 150),
     body: `Hello,
 
-I would like to apply for the ${job.title} position at ${job.company}.${matched.length ? ` My relevant skills include ${list(matched.slice(0, 4))}.` : ''} My resume is attached.
+I would like to apply for the ${job.title} position at ${job.company}${job.company.endsWith('.') ? '' : '.'}${p.degree ? ` I am studying ${p.degree}${p.gradYear ? ` and graduate in ${p.gradYear}` : ''}.` : ''}${matched.length ? ` My relevant skills include ${list(matched.slice(0, 4))}.` : ''} My resume is attached.
 
 Could you let me know the next step?
 
@@ -32,7 +32,7 @@ ${me(p)}${p.phone ? '\n' + p.phone : ''}`,
   }
 }
 
-export const whatsapp = (job, p) => `Hello, I am ${me(p)}. I saw the ${job.title} opening at ${job.company} and would like to apply. May I share my resume?`
+export const whatsapp = (job, p) => `Hello, I am ${me(p)}. I saw the ${job.title} opening at ${String(job.company).replace(/\.+$/, '')} and would like to apply. May I share my resume?`
 export const followUp = (job, p) => ({
   subject: `Following up: ${job.title} application`.replace(/[\r\n]+/g, ' '),
   body: `Hello,\n\nI applied for the ${job.title} position at ${job.company} and wanted to check whether there is an update. I remain interested and can share anything further you need.\n\nRegards,\n${me(p)}`,

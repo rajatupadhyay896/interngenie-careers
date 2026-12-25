@@ -28,7 +28,7 @@ const spoken = ['English', 'Hindi', 'Marathi', 'Gujarati', 'Bengali', 'Tamil', '
 export function parseResume(text) {
   const cv = splitSections(text)
   const education = cv[2] || text
-  const degree = education.match(/(?:b\.?\s?sc\.?|bachelor|b\.?\s?com|b\.?\s?tech|\bbba\b|\bbms\b|\bbaf\b|\bmba\b|\bpgdm\b|master|m\.?\s?sc|m\.?\s?com|integrated)\b[^\n|]{0,72}/i)?.[0]?.trim() || ''
+  const degree = education.match(/(?:b\.?\s?sc\.?|bachelor|b\.?\s?com|b\.?\s?tech|\bbba\b|\bbms\b|\bbaf\b|\bmba\b|\bpgdm\b|master|m\.?\s?sc|m\.?\s?com|integrated)\b[^\n|]{0,72}/i)?.[0]?.replace(/[,;(–-]?\s*\b(?:expected|graduat\w*|c?gpa|batch|20[2-3]\d)\b.*$/i, '').trim() || ''
   const years = [...education.matchAll(/\b(20[2-3]\d)\b/g)].map((m) => +m[1])
   const semester = /\bsemester\s*[:\-]?\s*(\d{1,2}|[ivx]+)\b|\b(\d{1,2})(?:st|nd|rd|th) semester\b/i.exec(text)
   const cgpa = /\bc?gpa\b\s*[:\-]?\s*(\d(?:\.\d{1,2})?)(?:\s*\/\s*10)?/i.exec(text)?.[1] || ''
