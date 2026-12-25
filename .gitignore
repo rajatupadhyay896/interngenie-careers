@@ -1,1 +1,12 @@
-.netlify/\n.env*\n__pycache__/\n.venv/\n*.pyc\n.DS_Store\n
+node_modules/
+.netlify/
+.env*
+data/
+public/fonts/
+public/pdf.min.mjs
+public/pdf.worker.min.mjs
+public/mammoth.browser.min.js
+__pycache__/
+.venv/
+*.pyc
+.DS_Store

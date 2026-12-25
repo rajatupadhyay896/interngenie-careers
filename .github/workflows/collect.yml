@@ -1,0 +1,46 @@
+name: Collect internships
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+  # Collect immediately when the source list or adapters change on the upgrade branch.
+  push:
+    branches: [v2]
+    paths: ['collector/**', '.github/workflows/collect.yml']
+permissions:
+  contents: write
+concurrency:
+  group: collect
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Load previous snapshot
+        run: |
+          mkdir -p data
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth=1 origin data
+            git show origin/data:state.json > data/state.json
+          fi
+      - run: node collector/run.mjs
+        env:
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          ALERTS_IMAP_USER: ${{ secrets.ALERTS_IMAP_USER }}
+          ALERTS_IMAP_PASS: ${{ secrets.ALERTS_IMAP_PASS }}
+      # A single-commit branch keeps the repository small and never triggers a production deploy.
+      - name: Publish snapshot
+        run: |
+          cd data
+          git init -q -b data
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add jobs.json state.json
+          git commit -qm "Snapshot $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
