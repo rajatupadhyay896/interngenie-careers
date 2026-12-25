@@ -4,9 +4,9 @@
 @media(max-width:760px){.grid{display:block}aside{display:flex;gap:5px;overflow:auto;padding-bottom:12px}aside button{width:auto;white-space:nowrap;gap:9px}aside .eyebrow{display:none}header>div{padding:15px}main{padding-top:22px}article,.box{padding:15px}nav{gap:2px}nav button{padding:8px}h1{margin-bottom:4px}}
 :root{color-scheme:dark;--bg:#0b1016;--panel:#131b24;--line:#293744;--mint:#9bedc6;--text:#ecf2f7;--dim:#a4b4c3}
 body,dialog{background:var(--bg);color:var(--text)}header{background:#0e161e;border-bottom:1px solid var(--line)}header b{color:var(--mint)}header>div,main{max-width:1350px}h1{font:600 clamp(34px,4vw,51px)/1.12 -apple-system,BlinkMacSystemFont,Arial;letter-spacing:-1.7px}button,a,input,select,textarea{background:#182430;border-color:#324250;color:var(--text)}button:hover,a:hover{border-color:var(--mint);background:#20343c}.primary,button.primary,.active{background:var(--mint);color:#102b22;border-color:var(--mint)}nav button{background:transparent}nav,article label,article,.box{border-color:var(--line)}article,.box{background:var(--panel)}.hero{background:linear-gradient(110deg,#123734,#172631);border:1px solid #29534f}.hero h2{font:600 25px -apple-system,BlinkMacSystemFont,Arial;letter-spacing:-.8px}.hero a{background:#ffffff0b;border:1px solid #ffffff23}.hero a:hover{background:#ffffff20}small,.small,footer,header small{color:var(--dim)}.eyebrow,.link{color:var(--mint)}.tag{background:#193f37;color:#a4f1ce}.warn{background:#48361f;color:#ffce85}.muted{background:#22303d;color:#c6d5e2}aside button{background:none;color:#c8d5df;font-size:14px;padding:8px 10px}aside button.active{background:#203e38;color:var(--mint)}aside button span{margin-left:6px}input[type=checkbox]{width:auto;accent-color:var(--mint)}dialog{border:1px solid var(--line)}#sync{color:var(--mint)}.cv{white-space:pre-wrap;overflow-wrap:anywhere}#paper{display:none}#account{font-size:13px}#tabs{overflow:auto;flex-wrap:nowrap}#tabs button{white-space:nowrap}a:focus-visible,button:focus-visible{outline-color:var(--mint)}@media print{body>*:not(#paper){display:none!important}#paper{display:block;color:#111;font:12pt/1.45 Georgia;white-space:pre-wrap}body{background:white;color-scheme:light}}
-</style>
+.best{grid-template-columns:minmax(250px,30%) 1fr}#parsed input:not([type=checkbox]){width:100%}#parsed details{overflow-wrap:anywhere}.hero input[type=file]{margin:10px 6px 10px 0} #tabs{scrollbar-width:thin} .best .hero{overflow-wrap:anywhere}</style>
 <header><div><strong><b>↗</b> InternGenie</strong><small><button id="account" onclick="account()">Guest · Account</button></small></div></header>
-<main><div class=row><div><h1>Internship finder</h1><p class=small>Finance, economics, actuarial science &amp; analytics</p></div><div class=flex><button id=refresh>Refresh employers</button><button class=primary id=add>＋ Add listing</button></div></div>
+<main><div class=row><div><h1>Internship finder</h1><p class=small>India &nbsp; / &nbsp; Finance, economics, actuarial science &amp; analytics</p></div><div class=flex><button id=refresh>Refresh jobs</button><button class=primary id=add>＋ Add listing</button></div></div>
 <div id=info role=status class=small></div><div id=sync role=status class=small></div><nav id=tabs></nav><div id=screen></div>
 <footer>Guest data stays in this browser. Verify deadlines, location and eligibility with the employer. Applications are manual.</footer></main>
 <dialog id=modal><form id=form><div class=row><h2>Check a listing</h2><button type=button id=closeBtn>Close</button></div><p class=small>Paste the requirements so the finder can flag paper counts and skills.</p>
@@ -56,12 +56,15 @@ const paper=ids.includes(2)?exam(s,p):null,local=/mumbai|thane|vashi|nerul|belap
 const pay=j.pay||'',paid=!/unpaid|no stipend|performance.based.only/i.test(pay)&&(/\bpaid\b/i.test(pay)||/(?:₹|rs\.?|inr)\s*[1-9]/i.test(pay)||/^[1-9][\d,]*(?:\s|$)/.test(pay))
 const ug=/undergrad|bachelor|b\.?\s?sc\b|pursuing (?:a |an )?(?:degree|graduation)|class of 2028/i.test(s)
 const matched=tags.filter(k=>p.have.includes(k)),gap=tags.filter(k=>!p.have.includes(k))
-const score=(ids.some(i=>p.faves?.includes(i))?6:ids.length?3:0)+(near(j)||remote?3:0)+(paid?2:0)+(ug?1:0)+Math.min(4,matched.length)+(paper&&!paper.met?-2:0)
-return {...j,ids,paper,local,remote,paid,ug,matched,gap,score}
+const cv=(p.cv||[]).join(' '),cvTracks=ids.filter(i=>tracks[i][2].test(cv)),preferred=ids.some(i=>p.faves?.includes(i))
+const evidence=[preferred?'Preferred track':'',cvTracks.length?'Resume overlaps '+tracks[cvTracks[0]][0]:'',matched.length?matched.length+' skill matches':'',near(j)?'Preferred city':remote?'Remote':'',paid?'Paid':'',ug?'Undergraduate terms':''].filter(Boolean)
+const personal=!!(matched.length||cvTracks.length||preferred)
+const score=(preferred?5:0)+(cvTracks.length?4:0)+(tags.length?6*matched.length/tags.length:0)+Math.min(4,matched.length)+(paper?.met?2:0)+(ids.some(i=>p.faves?.includes(i))?1:ids.length?1:0)+(near(j)||remote?3:0)+(paid?2:0)+(ug?1:0)+(paper&&!paper.met?-7:0)
+return {...j,ids,paper,local,remote,paid,ug,matched,gap,score,evidence,personal}
 }
 const $=x=>document.getElementById(x),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),tag=(x,c='')=>'<span class="tag '+c+'">'+esc(x)+'</span>',link=(u,n)=>/^https?:\/\//i.test(u)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(u)+'">'+esc(n)+' ↗</a>':'',enc=encodeURIComponent
 let key='genie.guest.v2';let p=JSON.parse(localStorage.getItem(key)||'null')||{cs:false,count:0,have:[],saved:[],feed:[],when:''}
-let db=[],page=0,track=-1,place='all',paper='all',paid=false,ug=false,q='',visible=[],status='',localMsg='',queryMode=0
+Object.assign(p,{feed:[],when:''},JSON.parse(sessionStorage.getItem('ig.feed')||'{}'));let db=[],page=4,track=-1,place='all',paper='all',paid=false,ug=false,q='',visible=[],status='',localMsg='',queryMode=0
 const save=()=>{try{syncSave()}catch{$('info').textContent='Storage full. Changes may not persist.'}}
 const id=j=>j.url||[j.title,j.company,j.location].join('|').toLowerCase()
 const jobs=()=>[...new Map([...db,...p.feed,...p.saved].map(j=>[id(j),j])).values()].map(j=>analyse(j,p)).sort((a,b)=>b.score-a.score)
@@ -75,20 +78,20 @@ if(track===2&&paper==='one')term='actuarial intern ("1 paper" OR "one paper" OR 
 const loc=place==='remote'?'remote India':area
 let extra=track===2?['All actuarial','CS1','One paper','Fresher']:track===6?['SQL','R','Power BI','Data engineering']:[]
 let searchTerm=term+(paid?' paid':'')+(ug?' undergraduate':'')
-return '<div class="box hero"><div class=eyebrow>Search job boards · '+esc(loc)+'</div><h2>'+esc(t[0])+'</h2>'+(extra.length?'<div class=flex>'+extra.map((s,i)=>'<button class="'+(queryMode===i?'active':'')+'" onclick="resetPaper();queryMode='+i+';render()">'+s+'</button>').join('')+'</div>':'')+'<p>'+esc(searchTerm)+'</p><div class=flex>'+link('https://www.linkedin.com/jobs/search/?keywords='+enc(searchTerm)+'&location='+enc(area)+'&f_E=1'+(place==='remote'?'&f_WT=2':''),'LinkedIn')+link('https://in.indeed.com/jobs?q='+enc(searchTerm)+'&l='+enc(loc),'Indeed')+['internshala.com','unstop.com'].map((site,i)=>link('https://www.google.com/search?q='+enc('site:'+site+' '+searchTerm+' '+loc),i?'Unstop':'Internshala')).join('')+link('https://www.google.com/search?q='+enc(searchTerm+' '+loc+' careers -sales'),'More jobs')+'</div><small>Open a search, then use Add listing to check a description and track it here.</small></div>'
+return feedInfo()+'<div class="box hero"><div class=eyebrow>External searches · '+esc(loc)+'</div><h2>'+esc(t[0])+'</h2>'+(extra.length?'<div class=flex>'+extra.map((s,i)=>'<button class="'+(queryMode===i?'active':'')+'" onclick="resetPaper();queryMode='+i+';render()">'+s+'</button>').join('')+'</div>':'')+'<p>'+esc(searchTerm)+'</p><div class=flex>'+link('https://www.linkedin.com/jobs/search/?keywords='+enc(searchTerm)+'&location='+enc(area)+'&f_E=1'+(place==='remote'?'&f_WT=2':''),'LinkedIn')+link('https://in.indeed.com/jobs?q='+enc(searchTerm)+'&l='+enc(loc),'Indeed')+['internshala.com','unstop.com'].map((site,i)=>link('https://www.google.com/search?q='+enc('site:'+site+' '+searchTerm+' '+loc),i?'Unstop':'Internshala')).join('')+link('https://www.google.com/search?q='+enc(searchTerm+' '+loc+' careers -sales'),'More jobs')+'</div>'+moreBoards(searchTerm,loc)+'<small>Open a search, then use Add listing to check a description and track it here.</small></div>'
 }
 function card(j,i){
 const a=j.paper,isSaved=j.stage,required=j.matched.length+j.gap.length
-return '<article><div class=row><div><small>'+esc(j.source)+' · '+esc(j.company)+'</small><h3>'+esc(j.title)+'</h3></div>'+(isSaved?'<select aria-label="Application status" onchange="change('+i+',this.value)">'+options(stages.map(s=>[s,s]),j.stage)+'</select>':'<button onclick="change('+i+',stages[0])">Save</button>')+'</div><p>'+esc(j.location||'Location unclear')+' · '+esc(j.pay||'Stipend unclear')+'</p><div class=flex>'+j.ids.map(k=>tag(tracks[k][0],'muted')).join('')+(a?tag(a.desc,a.met?'':'warn'):j.ids.includes(2)?tag('Paper requirement unknown','warn'):'')+(j.ug?tag('Undergraduate terms mentioned'):'')+'</div>'+(required?'<p class=small>'+j.matched.length+' of '+required+' detected skills confirmed</p><div class=flex>'+j.matched.map(k=>tag('✓ '+k)).join('')+j.gap.map(k=>tag(k,'muted')).join('')+'</div>':'<p class=small>No skills detected. Add the full requirements for a closer match.</p>')+(j.body?'<details><summary>Read requirements</summary><p style="white-space:pre-wrap">'+esc(j.body)+'</p></details>':'')+'<div class=flex>'+link(j.url,'View posting')+'<button class=link onclick="edit('+i+')">Edit details</button>'+(isSaved?'<button class="link right" onclick="removeJob('+i+')">Remove</button>':'')+'</div></article>'
+return '<article><div class=row><div><small>'+esc(j.source)+' · '+esc(j.company)+'</small><h3>'+esc(j.title)+'</h3></div>'+(isSaved?'<select aria-label="Application status" onchange="change('+i+',this.value)">'+options(stages.map(s=>[s,s]),j.stage)+'</select>':'<button onclick="change('+i+',stages[0])">Save</button>')+'</div><p>'+esc(j.location||'Location unclear')+' · '+esc(j.pay||'Stipend unclear')+'</p><div class=flex>'+j.ids.map(k=>tag(tracks[k][0],'muted')).join('')+(a?tag(a.desc,a.met?'':'warn'):j.ids.includes(2)?tag('Paper requirement unknown','warn'):'')+(j.ug?tag('Undergraduate terms mentioned'):'')+'</div>'+(j.evidence.length?'<p class=small>'+esc(j.evidence.join(' · '))+'</p>':'')+(required?'<p class=small>'+j.matched.length+' of '+required+' detected skills confirmed</p><div class=flex>'+j.matched.map(k=>tag('✓ '+k)).join('')+j.gap.map(k=>tag(k,'muted')).join('')+'</div>':'<p class=small>No skills detected. Add the full requirements for a closer match.</p>')+(j.body?'<details><summary>Read requirements</summary><p style="white-space:pre-wrap">'+esc(j.body)+'</p></details>':'')+'<div class=flex>'+link(j.url,'View posting')+'<button class=link onclick="edit('+i+')">Edit details</button>'+(isSaved?'<button class="link right" onclick="removeJob('+i+')">Remove</button>':'')+'</div></article>'
 }
 function results(){
 visible=jobs().filter(j=>page===1?j.stage:j.ids.length&&(track<0||j.ids.includes(track))&&(!paid||j.paid)&&(!ug||j.ug)&&(place==='all'||place==='india'||place==='local'&&(j.local||j.remote)||place==='navi'&&/navi mumbai|nerul|vashi|belapur|panvel/i.test(j.location)||place==='remote'&&j.remote)&&(paper==='all'||paper==='cs'&&j.paper?.cs||paper==='one'&&j.paper?.n===1||paper==='met'&&j.paper?.met)&&[j.title,j.body,j.company,j.location,...j.matched,...j.gap].join(' ').toLowerCase().includes(q.toLowerCase()))
-$('results').innerHTML='<h3 class=gap>'+visible.length+(page?' tracked':' matches · best fit first')+'</h3>'+(visible.map(card).join('')||'<article><h3>'+(page?'No saved roles yet':'No matching listings yet')+'</h3><p>'+(page?'Save a role or add a posting to start tracking.':'Refresh employers or add a listing from a job board. Try fewer filters if pay or eligibility is missing.')+'</p><button onclick="edit()">＋ Add listing</button></article>')
+$('results').innerHTML='<h3 class=gap>'+visible.length+(page?' tracked':' matches · best fit first')+'</h3>'+(visible.map(card).join('')||'<article><h3>'+(page?'No saved roles yet':'No matching listings yet')+'</h3><p>'+(page?'Save a role or add a posting to start tracking.':'Refresh jobs or add a listing from a job board. Try fewer filters if pay or eligibility is missing.')+'</p><button onclick="edit()">＋ Add listing</button></article>')
 }
 function render(){
-$('tabs').innerHTML=['Discover','Tracker ('+p.saved.length+')','Skills & exams','Resume lab'].map((s,i)=>'<button class="'+(page===i?'active':'')+'" onclick="page='+i+';render()">'+s+'</button>').join('')
+$('tabs').innerHTML=[4,0,1,2,3].map(i=>{const s=['Discover','Tracker ('+p.saved.length+')','Profile','Resume lab','Best matches'][i];return '<button class="'+(page===i?'active':'')+'" onclick="page='+i+';render()">'+s+'</button>'}).join('')
 $('info').textContent=[localMsg,status,p.when?'Last feed update '+p.when:''].filter(Boolean).join(' · ')
-if(page===2){profile();return}if(page===3){resume();return}
+if(page===4){best();return}if(page===2){profile();return}if(page===3){resume();return}
 if(page===1){$('screen').innerHTML='<h2>Applications</h2><div id=results></div>';results();return}
 const list=jobs()
 $('screen').innerHTML='<div class=grid><aside><div class=eyebrow>Career tracks</div>'+['All tracks',...tracks.map(t=>t[0])].map((s,i)=>'<button class="'+(track===i-1?'active':'')+'" onclick="pick('+(i-1)+')">'+s+' <span>'+list.filter(j=>i?j.ids.includes(i-1):j.ids.length).length+'</span></button>').join('')+'<p class=small></p></aside><section>'+search()+'<div class="flex filters"><input placeholder="Search listings" aria-label="Search listings" value="'+esc(q)+'" oninput="q=this.value;results()"><select aria-label="Location" onchange="place=this.value;render()">'+options([['all','Any · preferred city first'],['local','Mumbai area + remote'],['navi','Navi Mumbai'],['remote','Remote']],place)+'</select><select aria-label="Exam filter" onchange="paper=this.value;if(track===2)queryMode=paper===this.options[1].value?1:paper===this.options[2].value?2:0;render()">'+options([['all','Any exam requirement'],['cs','Mentions CS1'],['one','Mentions one paper'],['met','Exam match']],paper)+'</select></div><div class=flex><label><input type=checkbox '+(paid?'checked':'')+' onchange="paid=this.checked;render()">Paid only</label> <label><input type=checkbox '+(ug?'checked':'')+' onchange="ug=this.checked;render()">Undergraduate terms</label><button class="link right" onclick="resetAll()">Reset filters</button></div><details><summary>How ranking works</summary><p class=small>Your selected tracks come first. Preferred location or remote work, stated pay, undergraduate terms and your confirmed skills raise a match. Unconfirmed exam requirements lower its rank. These are keyword signals. Check the original wording, especially for graduation dates, optional exams and remote restrictions.</p></details><div id=results></div></section></div>'
@@ -98,7 +101,7 @@ function resetPaper(){paper='all'}
 function pick(i){track=i;paper='all';queryMode=0;render()}
 function resetAll(){q='';place='all';paid=ug=false;pick(-1)}
 function profile(){
-$('screen').innerHTML=prefs()+'<div class="box hero"><h2>Actuarial exams</h2><p>CS1 preparation is listed separately from a pass. Include CS1 in the total if cleared.</p><div class=flex><label>Confirmed passes <input type=number min=0 max=30 style="width:85px" value="'+p.count+'" onchange="p.count=Math.min(30,Math.max(p.cs?1:0,Math.floor(+this.value)));save();profile()"></label><label><input type=checkbox '+(p.cs?'checked':'')+' onchange="p.cs=this.checked;if(p.cs)p.count=Math.max(1,p.count);save();profile()">CS1 passed</label></div></div><article><h2>Skills I can demonstrate</h2><p>Tick only what you can show in an interview. Course coverage and suggested tools start unchecked.</p><div class=flex>'+skills.map((s,i)=>'<label><input type=checkbox '+(p.have.includes(s)?'checked':'')+' onchange="toggleSkill('+i+',this.checked)">'+s+'</label>').join('')+'</div><p class=small>Suggested tools include SQL, R, Excel, VBA and Power BI. '+link('https://jobs.ajg.com/ajg-home/jobs/58405','Example risk role')+'</p></article><h2 class=gap>Coursework to portfolio</h2>'+tracks.map((t,i)=>'<article><div class=row><h3>'+t[0]+'</h3><button onclick="page=0;resetAll();pick('+i+')">Find roles ↗</button></div><small>'+t[3]+'</small><p>'+t[4]+'</p><div class=flex>'+t[5].split('|').map(k=>tag((p.have.includes(k)?'✓ ':'')+k,p.have.includes(k)?'':'muted')).join('')+'</div></article>').join('')
+$('screen').innerHTML=profileBox()+prefs()+'<div class="box hero"><h2>Actuarial exams</h2><p>CS1 preparation is listed separately from a pass. Include CS1 in the total if cleared.</p><div class=flex><label>Confirmed passes <input type=number min=0 max=30 style="width:85px" value="'+p.count+'" onchange="p.count=Math.min(30,Math.max(p.cs?1:0,Math.floor(+this.value)));save();profile()"></label><label><input type=checkbox '+(p.cs?'checked':'')+' onchange="p.cs=this.checked;if(p.cs)p.count=Math.max(1,p.count);save();profile()">CS1 passed</label></div></div><article><h2>Skills I can demonstrate</h2><p>Tick only what you can show in an interview. Course coverage and suggested tools start unchecked.</p><div class=flex>'+skills.map((s,i)=>'<label><input type=checkbox '+(p.have.includes(s)?'checked':'')+' onchange="toggleSkill('+i+',this.checked)">'+s+'</label>').join('')+'</div><p class=small>Suggested tools include SQL, R, Excel, VBA and Power BI. '+link('https://jobs.ajg.com/ajg-home/jobs/58405','Example risk role')+'</p></article><h2 class=gap>Coursework to portfolio</h2>'+tracks.map((t,i)=>'<article><div class=row><h3>'+t[0]+'</h3><button onclick="page=4;resetAll();pick('+i+')">Find roles ↗</button></div><small>'+t[3]+'</small><p>'+t[4]+'</p><div class=flex>'+t[5].split('|').map(k=>tag((p.have.includes(k)?'✓ ':'')+k,p.have.includes(k)?'':'muted')).join('')+'</div></article>').join('')
 }
 function toggleSkill(i,v){p.have=v?[...p.have,skills[i]]:p.have.filter(k=>k!==skills[i]);save();profile()}
 function raw(j){let {title,company,location,pay,body,url,source,stage}=j;return {title,company,location,pay,body,url,source,stage}}
@@ -110,20 +113,104 @@ function edit(i){editing=visible[i];$('form').reset();if(editing)for(const el of
 $('add').onclick=()=>edit()
 $('closeBtn').onclick=()=>$('modal').close()
 $('form').onsubmit=e=>{e.preventDefault();const j=Object.fromEntries(new FormData(e.target));if(!j.title.trim()||!j.company.trim())return;const old=p.saved.find(a=>id(a)===id(j));if(editing)p.saved=p.saved.filter(a=>id(a)!==id(editing));$('modal').close();page=1;put({...j,source:editing?.source||'Manual',stage:editing?.stage||old?.stage||'Saved'})}
-async function fetchJobs(live){
-if(!live)return
-if(live){status='Checking employer boards…';$('refresh').disabled=true;render()}
-try{
-const r=await fetch('/.netlify/functions/jobs',{headers:{'X-Finance':'1'}})
-if(!r.ok)throw Error()
-const data=await r.json()
-if(live){
-status=data.ok+' of '+data.total+' boards reached · '+data.jobs.length+' internship listings returned'
-if(data.ok){p.feed=data.jobs;p.when=new Date().toLocaleString();save()}else status+=' · kept prior results'
-}else{db=data.jobs;localMsg=data.error?'Local database unavailable':db.length+' local listings'}
-}catch{if(live)status='Employer feeds unavailable. Use the search links.';else localMsg='Local listings unavailable.'}
-finally{if(live)$('refresh').disabled=false;render()}
+const channels=['Greenhouse','Lever','Ashby','SmartRecruiters']
+const boardsList={'Naukri':'naukri.com','Foundit':'foundit.in','Wellfound':'wellfound.com','Cutshort':'cutshort.io','Glassdoor':'glassdoor.co.in','iimjobs':'iimjobs.com','Hirist':'hirist.tech','Apna':'apna.co','Prosple':'in.prosple.com','Actuarial Careers':'actuarialcareers.co.uk','eFinancialCareers':'efinancialcareers.com','CFA Institute':'careers.cfainstitute.org','AICTE':'internship.aicte-india.org','National Career Service':'ncs.gov.in','Workday':'myworkdayjobs.com','KPMG':'kpmg.com','Deloitte':'deloitte.com','EY':'ey.com','PwC':'pwc.com','Goldman Sachs':'goldmansachs.com','JPMorgan':'jpmorganchase.com','Morgan Stanley':'morganstanley.com','BlackRock':'blackrock.com','WTW':'careers.wtwco.com','Swiss Re':'careers.swissre.com','Marsh':'careers.marsh.com','Gallagher':'jobs.ajg.com','RBI':'rbi.org.in','CRISIL':'crisil.com','ICRA':'icra.in'}
+let report=[],running=false
+function moreBoards(term,loc){return '<details><summary>More searches · Naukri, finance firms &amp; '+(Object.keys(boardsList).length-1)+' others</summary><div class=flex>'+Object.entries(boardsList).map(([n,d])=>link('https://www.google.com/search?q='+enc('site:'+d+' '+term+' '+loc),n)).join('')+'</div></details>'}
+function feedInfo(){return '<details class=gap><summary>Automatic imports · '+channels.join(' / ')+'</summary><p class=small>Public employer feeds only. Results may be cached for four hours. A reachable board can have no relevant internships. External searches open separately.</p>'+report.map(r=>'<p>'+r.source+' · '+(r.ok?r.ok+' of '+r.total+' reached · '+r.jobs.length+' listings':'Unavailable')+'</p>').join('')+'</details>'}
+async function fetchJobs(){
+ if(running)return
+ running=true;$('refresh').disabled=true;status='Searching public employer feeds…';$('info').textContent=status
+ try{
+ report=await Promise.all(channels.map(async source=>{
+ try{
+ const res=await fetch('/.netlify/functions/jobs?source='+source,{signal:AbortSignal.timeout(22000)})
+ if(!res.ok)throw Error()
+ const data=await res.json()
+ return {...data,source}
+ }catch{return {source,ok:0,jobs:[]}}
+ }))
+ const ok=report.filter(r=>r.ok)
+ if(ok.length){
+ const incoming=ok.flatMap(r=>r.jobs)
+ p.feed=Array.from(new Map(incoming.map(j=>[id(j),j])).values())
+ p.when=new Date().toLocaleString()
+ status=ok.length+' of 4 networks responded · '+p.feed.length+' listings before matching'
+ try{sessionStorage.setItem('ig.time',Date.now());sessionStorage.setItem('ig.feed',JSON.stringify({feed:p.feed,when:p.when}))}catch{}
+ }else status='No feeds responded. Showing previously saved results.'
+ }finally{running=false;$('refresh').disabled=false;if([0,4].includes(page))render();else $('info').textContent=status}
 }
+function best(){
+ const ready=p.cv?.some(Boolean)||p.have.length||p.faves?.length
+ const list=jobs().filter(j=>j.ids.length&&!['Applied','Closed','Offer','Interview'].includes(j.stage))
+ visible=list.filter(j=>!ready||j.personal)
+ const who=p.cv?.[0]?.trim()
+ $('screen').innerHTML='<div class="grid best"><section><div class="box hero"><div class=eyebrow>Your profile</div><h2>'+esc(who||'Your preferences')+'</h2><p>'+esc(p.degree||p.city||'Choose your city and tracks')+'</p><div class=flex>'+p.have.slice(0,6).map(k=>tag(k)).join('')+'</div><button onclick="go(2)">'+(p.cv?'Review profile':'Upload resume')+'</button></div><article><h3>How we rank</h3><p class=small>We compare role titles with your resume and preferred tracks, then check skill overlap, location, exam requirements, pay and undergraduate terms. A missing requirement lowers the rank. This is a shortlist, not an eligibility decision.</p></article></section><section><div class=row><h2>'+(ready?'Best matches':'Explore opportunities')+'</h2><button class=primary onclick="fetchJobs()">'+(running?'Searching…':'Search all feeds')+'</button></div><p class=small>'+(ready?visible.length+' matches from '+list.length+' relevant listings.':'Upload your resume or select skills for personal recommendations.')+'</p>'+feedInfo()+(visible.length?visible.map(card).join(''):'<article><h3>'+(running?'Searching employer feeds…':'No matching openings yet')+'</h3><p>Use Discover to explore other boards and import jobs for comparison.</p><button onclick="go(0)">Browse all tracks</button></article>')+'</section></div>'
+}
+function go(i){page=i;render();window.scrollTo(0,0)}
+function profileBox(){
+return '<div class="box hero"><div class=eyebrow>Profile</div><h2>'+esc(p.cv?.[0]||'Import your resume')+'</h2><p>Text-based PDF, DOCX or TXT · up to 5 MB. The file is read on your device. Review the extracted text before saving it to '+(session?'your account.':'this browser.')+'</p><input type=file aria-label="Resume file" accept=".pdf,.docx,.txt" onchange="readCV(this)"><button onclick="reviewCV()">Paste resume text</button><p id=readstatus role=status></p><div class=flex>'+((p.cv||[]).some(Boolean)?'<button onclick="go(3)">Edit resume</button><button onclick="go(4)">Best matches</button>':'')+'</div></div>'
+}
+async function readCV(input){
+ const file=input.files[0],out=$('readstatus')
+ if(!file)return
+ out.textContent='Reading your resume…'
+ try{
+ if(file.size>5242880)throw Error()
+ let text=''
+ if(/\.pdf$/i.test(file.name)){
+ const pdf=await import('/pdf.min.mjs')
+ pdf.GlobalWorkerOptions.workerSrc='/pdf.worker.min.mjs'
+ const doc=await pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise
+ if(doc.numPages>30)throw Error()
+ for(let i=1;i<=doc.numPages;i++){
+ const parts=await (await doc.getPage(i)).getTextContent()
+ text+=parts.items.map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('')+'\n'
+ }
+ await doc.destroy()
+ }else if(/\.docx$/i.test(file.name)){
+ if(!window.mammoth)await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='/mammoth.browser.min.js';sc.onload=resolve;sc.onerror=reject;document.head.append(sc)})
+ text=(await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})).value
+ }else if(/\.txt$/i.test(file.name))text=await file.text()
+ if(text.trim().length<20||text.length>90000)throw Error()
+ out.textContent=''
+ if(out.isConnected)reviewCV(text)
+ }catch{out.textContent='Could not extract text. Use a text PDF, DOCX or TXT within 5 MB, or paste the resume text.'}
+ input.value=''
+}
+function splitCV(text){
+ const lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean)
+ let groups=fields.map(()=>[]),k=1
+ if(lines[0]&&lines[0].length<70&&!/@|resume|curriculum vitae|education|experience|skills/i.test(lines[0]))groups[0].push(lines.shift())
+ for(let line of lines){
+ const m=line.match(/^(?:(?:relevant|professional|work|technical|academic|key|personal|core|additional) )?(education(?:al qualifications?)?|academics|qualifications|experience[s]?|employment(?: history)?|internships?|projects?|skills(?: and tools)?|competencies|certificat(?:ions?|es?)|credentials|awards|achievements|summary|objective|profile|contact)(?:\s*[:|–-]\s*(.*)|\s*)$/i)
+ if(m){const a=m[1].toLowerCase();k=/educ|academic|qualif/.test(a)?2:/experience|employment|intern/.test(a)?3:/project/.test(a)?4:/skills|compet/.test(a)?5:/cert|award|achievement|cred/.test(a)?6:1;line=m[2]||''}
+ if(line)groups[k].push(line)
+ }
+ return groups.map(g=>g.join('\n'))
+}
+function reviewCV(text=''){
+ const d=document.createElement('dialog');document.body.append(d)
+ d.onclose=()=>d.remove()
+ d.innerHTML='<div class=row><h2>Review resume</h2><button id=cancelCV>Cancel</button></div><p class=small>Correct any reading errors. Saving replaces the current resume. Passed exams must be confirmed separately.</p><textarea id=rawCV maxlength=90000 placeholder="Paste plain text here"></textarea><div id=parsed></div><button class=primary id=useCV>Save profile &amp; find matches</button>'
+ d.showModal();$('cancelCV').onclick=()=>d.close();$('rawCV').value=text
+ function parse(){
+ const raw=$('rawCV').value,cv=splitCV(raw),found=detect(raw)
+ const city=raw.match(/\b(Navi Mumbai|Mumbai|Bengaluru|Bangalore|Pune|Hyderabad|Delhi|Chennai|Kolkata|Gurugram|Noida|Thane|Ahmedabad)\b/i)?.[0]
+ const degree=raw.match(/(?:b\.?\s?sc\.?|bachelor|b\.?com|b\.?tech|bba|mba|master|m\.?sc)\b[^\n]{0,72}/i)?.[0]
+ $('parsed').innerHTML='<p>Detected skills · uncheck anything to exclude it</p><div class=flex>'+found.map(k=>'<label><input type=checkbox checked value="'+esc(k)+'">'+esc(k)+'</label>').join('')+'</div><p>Degree</p><input id=newDegree value="'+esc(degree||p.degree)+'"><p>Preferred location</p><input id=newCity value="'+esc(p.city||city||'Mumbai')+'"><p>Review sections</p>'+fields.map((f,i)=>'<details><summary>'+f+' · '+(cv[i]?esc(cv[i].slice(0,35)):'Empty')+'</summary><textarea id=part'+i+'>'+esc(cv[i])+'</textarea></details>').join('')+'<p></p>'
+ $('useCV').disabled=raw.trim().length<10
+ }
+ $('rawCV').oninput=parse;parse()
+ $('useCV').onclick=()=>{
+ p.cv=fields.map((_,i)=>$('part'+i).value)
+ const selected=Array.from($('parsed').querySelectorAll('input:checked'),x=>x.value)
+ p.have=[...new Set([...p.have.filter(k=>!p.fromCV?.includes(k)),...selected])]
+ p.fromCV=selected;p.city=$('newCity').value.trim();p.degree=$('newDegree').value.trim()
+ save();d.close();go(4);fetchJobs()
+ }
+}
+
 $('refresh').onclick=()=>fetchJobs(true)
 const url='https://psjwrqkzawtksupwzyxh.supabase.co',pub='sb_publishable_igtRg7YVoIEeuAWJLANb5A_EzWpt0rg',table='/rest/v1/intern_genie_profiles'
 let session=null,rev=0,queue=Promise.resolve(),blocked=false
@@ -136,7 +223,7 @@ async function api(path,method='GET',data,auth=session){
  return result
 }
 function syncSave(){
- if(!session){localStorage.setItem(key,JSON.stringify(p));return}
+ if(!session){const {feed,when,...guest}=p;localStorage.setItem(key,JSON.stringify(guest));return}
  const {feed,when,...profile}=structuredClone(p),current=session
  notify('Saving…')
  queue=queue.then(async()=>{
@@ -170,7 +257,7 @@ async function enter(auth){
  sessionStorage.setItem('ig.auth',JSON.stringify({access_token:auth.access_token}))
  p={...blank(),...row.profile,feed:p.feed,when:p.when};rev=row.revision;blocked=false
  $('account').textContent='My account';notify('Signed in · '+user.email)
- page=0;resetAll()
+ page=4;resetAll()
 }
 async function restore(){
  const hash=new URLSearchParams(location.hash.slice(1))
@@ -189,13 +276,13 @@ return '<article><h2>Search preferences</h2><p class=small>Choose the tracks to 
 function favorite(i,on){p.faves=(p.faves||[]).filter(x=>x!==i);if(on)p.faves.push(i);save()}
 const fields=['Name','Contact','Education','Experience','Projects','Skills','Certifications']
 function resume(){
- $('screen').innerHTML='<div class=grid style="grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr))"><article><h2>Resume builder</h2><p class=small>Enter verified details or paste existing resume text in Experience. Use Print to save as PDF.</p><form id=cvform>'+fields.map((f,i)=>'<div>'+f+'</div>'+(i<2?'<input name="'+i+'" value="'+esc(p.cv?.[i])+'">':'<textarea name="'+i+'" style="min-height:78px">'+esc(p.cv?.[i]||(i===2?p.degree:i===5?p.have.join(', '):''))+'</textarea>')).join('')+'</form><div class=flex><button class=primary onclick="storeCV()">Save resume</button><button onclick="printCV()">Print / PDF</button></div></article><section><article><h2>Job description match</h2><p class=small>Compare detected skills with your resume. This checks keywords only.</p><select id=jobpick aria-label="Choose tracked role"><option value="">Choose a saved role</option>'+p.saved.map((j,i)=>'<option value="'+i+'">'+esc(j.title)+' · '+esc(j.company)+'</option>').join('')+'</select><textarea id=jd class=gap placeholder="Paste a job description"></textarea><div id=match></div></article><article><h3>Resume preview</h3><p class=cv id=preview></p></article><article><h3>Application draft</h3><p class=small>Edit and review before sending.</p><textarea id=draft></textarea><button onclick="navigator.clipboard.writeText(document.getElementById(&quot;draft&quot;).value).then(()=>notify(&quot;Copied draft&quot;))">Copy draft</button></article></section></div>'
+ $('screen').innerHTML='<div class=grid style="grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr))"><article><h2>Resume builder</h2><p class=small>Enter verified details or paste existing resume text in Experience. Use Print to save as PDF.</p><form id=cvform>'+fields.map((f,i)=>'<div>'+f+'</div>'+(i<2?'<input name="'+i+'" value="'+esc(p.cv?.[i])+'">':'<textarea name="'+i+'" style="min-height:78px">'+esc(p.cv?.[i]??(i===2?p.degree:i===5?p.have.join(', '):''))+'</textarea>')).join('')+'</form><div class=flex><button class=primary onclick="storeCV()">Save resume</button><button onclick="printCV()">Print / PDF</button></div></article><section><article><h2>Job description match</h2><p class=small>Compare detected skills with your resume. This checks keywords only.</p><select id=jobpick aria-label="Choose tracked role"><option value="">Choose a saved role</option>'+p.saved.map((j,i)=>'<option value="'+i+'">'+esc(j.title)+' · '+esc(j.company)+'</option>').join('')+'</select><textarea id=jd class=gap placeholder="Paste a job description"></textarea><div id=match></div></article><article><h3>Resume preview</h3><p class=cv id=preview></p></article><article><h3>Application draft</h3><p class=small>Edit and review before sending.</p><textarea id=draft></textarea><button onclick="navigator.clipboard.writeText(document.getElementById(&quot;draft&quot;).value).then(()=>notify(&quot;Copied draft&quot;))">Copy draft</button></article></section></div>'
  $('cvform').oninput=compare;$('cvform').onsubmit=e=>e.preventDefault();$('jd').oninput=compare
  $('jobpick').onchange=()=>{const j=p.saved[$('jobpick').value];$('jd').value=j?j.title+' '+j.body:'';compare()}
  compare()
 }
 function cvdata(){return Array.from(new FormData($('cvform')).values())}
-function storeCV(){p.cv=cvdata();save();if(!session)notify('Resume saved in this browser')}
+function storeCV(){p.cv=cvdata();const auto=detect(p.cv.join(" "));p.have=[...new Set([...p.have.filter(k=>!p.fromCV?.includes(k)),...auto])];p.fromCV=auto;save();if(!session)notify('Resume saved in this browser')}
 function compare(){
  let values=cvdata(),text=values.map((v,i)=>v.trim()?(i<2?'':fields[i].toUpperCase()+'\n')+v.trim():'').filter(Boolean).join('\n\n')
  $('preview').textContent=text
@@ -206,5 +293,6 @@ function compare(){
 }
 function printCV(){let out=$('paper')||document.createElement('div');out.id='paper';document.body.append(out);out.textContent=$('preview').textContent;window.print()}
 
-render();restore()
+render();restore().then(()=>{if(!p.feed.length||Date.now()-Number(sessionStorage.getItem('ig.time')||0)>14400000)fetchJobs()})
+setInterval(()=>{if(!document.hidden&&[0,4].includes(page)&&!document.querySelector('dialog[open]'))fetchJobs()},14400000)
 </script></html>
