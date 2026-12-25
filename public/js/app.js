@@ -1,6 +1,6 @@
 // Routing, events and the few side effects (files, mail, AI, notifications).
 import { $, $$, html, icon, toast, modal, closeModal, today, date, ago } from './ui.js'
-import { state, stages, onSync, restore, signIn, recover, setPassword, signOut, clearGuest, save, migrate, uploadResume, token, keyOf, savedFor, duplicateApplication, track, untrack } from './store.js'
+import { state, stages, onSync, restore, signIn, recover, setPassword, signOut, clearGuest, guestWork, save, uploadResume, token, keyOf, savedFor, duplicateApplication, track, untrack } from './store.js'
 import { feed, loadJobs, scored, warm, analysed } from './jobs.js'
 import { tracks, skills as builtInSkills } from './lib/tracks.js'
 import { excludedFamily } from './lib/match.js'
@@ -12,7 +12,7 @@ import * as P from './views/profile.js'
 import * as D from './views/desk.js'
 
 const cfg = window.IG_CONFIG
-let aiOn = false, openId = null, returnFocus = null, pending = null, resumeFile = null, selected = -1
+let aiOn = false, openId = null, returnFocus = null, pending = null, selected = -1
 
 const theme = () => { try { return localStorage.getItem('ig.theme') || 'dark' } catch { return 'dark' } }
 function setTheme(pref) {
@@ -53,7 +53,7 @@ function render() {
   const open = new Set($$('#main details[open] > summary').map((s) => s.textContent))
   const [title, page] = routes[route()]
   L.shown.clear()
-  $('#main').innerHTML = page()
+  $('#main').innerHTML = state.loading ? html`<div class="panel empty"><p role="status">Loading your account…</p></div>` : page()
   for (const s of $$('#main details > summary')) if (open.has(s.textContent)) s.parentElement.open = true
   if (focus) {
     const el = $('#main').querySelector(focus.q)
@@ -192,7 +192,7 @@ function compose(j, to) {
     <label class="field"><span class="label">Subject</span><input name="subject" required value="${m.subject}"></label>
     <label class="field"><span class="label">Message</span><textarea name="body" required style="min-height:190px">${m.body}</textarea></label>
     ${cfg.googleClientId && html`<label class="field"><span class="label">Attach resume (PDF or DOCX)</span><input type="file" name="file" accept=".pdf,.docx"></label>`}
-    <div class="row">${cfg.googleClientId && html`<button class="primary" value="send">Review and send</button>`}<button value="gmail" class="${cfg.googleClientId ? '' : 'primary'}">Open in Gmail</button><button value="mailto">Mail app</button></div>
+    <div class="actions">${cfg.googleClientId && html`<button class="primary" value="send">Review and send</button>`}<button value="gmail" class="${cfg.googleClientId ? '' : 'primary'}">Open in Gmail</button><button value="mailto">Mail app</button></div>
     <p class="small faint">${cfg.googleClientId ? 'Nothing is sent until you confirm.' : 'This opens a draft. Attach your resume there and press send yourself.'}</p></form>`)
 }
 const base64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s) }
@@ -222,7 +222,7 @@ const gmailToken = () => new Promise((resolve, reject) => {
 function messageModal(j, title, subject, body, to = '') {
   modal(title, html`<form data-submit="follow-up" class="stack"><label class="field"><span class="label">Subject</span><input name="subject" value="${subject}"></label>
     <label class="field"><span class="label">Message</span><textarea name="body" style="min-height:170px">${body}</textarea></label>
-    <div class="row"><button class="primary" value="gmail">Open in Gmail</button><button value="copy">Copy</button></div></form>`)
+    <div class="actions"><button class="primary" value="gmail">Open in Gmail</button><button value="copy">Copy</button></div></form>`)
 }
 const gmailDraft = (to, subject, body) => window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener')
 
@@ -248,15 +248,32 @@ async function readResume(file) {
   }
   throw new Error('Use a PDF, DOCX or TXT file')
 }
-function review(text) {
+const hasText = (cv) => cv.slice(1).some((s) => String(s || '').trim())
+const archive = (name, cv) => { state.profile.versions = [{ name: name.slice(0, 40), cv: [...cv], at: new Date().toISOString() }, ...state.profile.versions].slice(0, 8) }
+
+// Saved before the review window opens, so closing that window can never lose the upload.
+async function keepResume(text, from, file = null) {
   if (text.trim().length < 40) throw new Error('No readable text found. A scanned image will not work.')
-  modal('Check your details', P.reviewForm(parseResume(text)))
+  const r = parseResume(text), p = state.profile
+  if (hasText(p.cv) && resumeText(p.cv) !== resumeText(r.cv)) archive(`Before ${from}`, p.cv)
+  p.cv = [...r.cv]
+  p.cv[0] ||= p.name || ''
+  // Only blanks are filled here; anything already typed is left for the user to change.
+  for (const k of textKeys) if (r[k] && !String(p[k] || '').trim()) p[k] = r[k]
+  p.have = [...new Set([...p.have, ...r.skills.filter((s) => !p.learning.includes(s))])]
+  p.resumeSource = { name: from.slice(0, 120), at: new Date().toISOString() }
+  delete p.resumeFile
+  save(); render()
+  modal('Resume saved', P.reviewForm(r, p))
+  if (!file || !state.session) return
+  try { state.profile.resumeFile = await uploadResume(file) } catch { state.profile.resumeSource.fileFailed = true }
+  save(); render()
 }
 
 // Profile import: adds to what exists and never deletes.
 const textKeys = ['name', 'email', 'phone', 'degree', 'semester', 'gradYear', 'cgpa', 'city', 'languages']
 const listKeys = ['have', 'learning', 'include', 'otherExams']
-function importProfile(data) {
+function importProfile(data, { adopt = false } = {}) {
   const p = state.profile, str = (v) => typeof v === 'string'
   for (const k of textKeys) if (str(data[k]) && data[k].trim()) p[k] = data[k].slice(0, 200)
   for (const k of listKeys) if (Array.isArray(data[k])) p[k] = [...new Set([...p[k], ...data[k].filter(str).map((s) => s.slice(0, 75))])]
@@ -264,9 +281,40 @@ function importProfile(data) {
   if (Array.isArray(data.custom)) p.custom = [...new Map([...p.custom, ...data.custom.filter((c) => str(c?.name) && str(c?.words))].map((c) => [c.name, { name: c.name.slice(0, 40), words: c.words.slice(0, 200) }])).values()]
   for (const [k, v] of Object.entries(data.examStatus || {})) if (['passed', 'exempted', 'registered', 'preparing'].includes(v) && !p.examStatus[k]) p.examStatus[k] = v
   if (typeof data.preferPaid === 'boolean') p.preferPaid = data.preferPaid
-  if (Array.isArray(data.cv)) data.cv.slice(0, fields.length).forEach((v, i) => { if (str(v) && v.trim() && !String(p.cv[i] || '').trim()) p.cv[i] = v.slice(0, 6000) })
+  if (Array.isArray(data.cv)) {
+    const incoming = fields.map((_, i) => (str(data.cv[i]) ? data.cv[i].slice(0, 6000) : ''))
+    if (!adopt) incoming.forEach((v, i) => { if (v.trim() && !String(p.cv[i] || '').trim()) p.cv[i] = v })
+    else if (hasText(incoming) && resumeText(incoming) !== resumeText(p.cv)) {
+      // Moving a whole resume across: the newer one wins and two are never spliced together.
+      if (!p.resumeSource?.at || (data.resumeSource?.at || '') > p.resumeSource.at) {
+        if (hasText(p.cv)) archive('Previous account copy', p.cv)
+        p.cv = incoming
+        if (data.resumeSource) p.resumeSource = { ...data.resumeSource }
+        delete p.resumeFile
+      } else archive('From this browser', incoming)
+    }
+  }
+  if (adopt) p.versions = [...p.versions, ...(data.versions || [])].slice(0, 8)
   for (const s of Array.isArray(data.saved) ? data.saved : []) if (str(s?.title) && str(s?.company) && !savedFor(s)) p.saved.push({ ...s, stage: stages.includes(s.stage) ? s.stage : 'Saved' })
   save()
+}
+
+// Work done while signed out would otherwise stay hidden behind the account's copy.
+function offerGuestWork(always) {
+  const g = state.session && !$('#modal').open && guestWork()
+  if (!g) return
+  const roles = g.saved.length
+  const parts = [hasText(g.cv) && 'a resume', roles && `${roles} saved role${roles > 1 ? 's' : ''}`,
+    (g.faves.length || g.have.length || g.custom.length || Object.keys(g.examStatus).length || textKeys.some((k) => g[k])) && 'profile details'].filter(Boolean)
+  if (!parts.length) return
+  const raw = JSON.stringify(g)
+  let mark = 0
+  for (let i = 0; i < raw.length; i++) mark = (mark * 31 + raw.charCodeAt(i)) | 0
+  try {
+    if (!always && localStorage.getItem('ig.guest.asked') === String(mark)) return
+    localStorage.setItem('ig.guest.asked', String(mark))
+  } catch {}
+  confirmBox('Add your signed-out work?', `This browser holds ${parts.join(', ')} from before you signed in. Add it to ${state.session.user.email}? A resume it replaces is kept under Versions in Resume studio. Only do this if the work is yours.`, 'Add it', () => { importProfile(g, { adopt: true }); clearGuest(); render(); toast('Added to your account') })
 }
 
 // AI ----------------------------------------------------------------------
@@ -317,7 +365,7 @@ function addListing(prefill = {}) {
   modal('Add a listing', html`<form data-submit="add-listing" class="stack">
     ${f('title', 'Role', 'text', true)}${f('company', 'Company', 'text', true)}${f('location', 'Location')}${f('url', 'Link', 'url')}${f('deadline', 'Deadline', 'date')}
     <label class="field"><span class="label">Description</span><textarea name="body" maxlength="9000">${prefill.body || ''}</textarea></label>
-    <button class="primary">Save to my list</button></form>`)
+    <div class="actions"><button class="primary">Save to my list</button></div></form>`)
 }
 // Payload from the browser extension: shown for review, never saved silently.
 function fromExtension() {
@@ -451,8 +499,7 @@ function print(text) {
   window.print()
 }
 function keepVersion(name, cv) {
-  const p = state.profile
-  p.versions = [{ name, cv: [...cv], at: new Date().toISOString() }, ...p.versions].slice(0, 8)
+  archive(name, cv)
   save(); render()
   toast('Version kept')
 }
@@ -465,14 +512,22 @@ const changes = {
   'prefer-paid': (el) => { state.profile.preferPaid = el.checked; save() },
   exam: (el) => { const p = state.profile; if (el.value) p.examStatus[el.dataset.value] = el.value; else delete p.examStatus[el.dataset.value]; save(); render() },
   'other-count': (el) => { state.profile.otherCount = Math.max(0, Math.min(30, Math.floor(+el.value) || 0)); save(); render() },
+  'cv-part': (el) => {
+    const p = state.profile, cv = fields.map((_, i) => p.cv[i] || '')
+    cv[+el.dataset.i] = el.value
+    p.cv = cv
+    save()
+    const view = $('#preview')
+    if (view) view.textContent = resumeText(cv) || 'Nothing yet.'
+  },
   'resume-file': async (el) => {
     const file = el.files[0]
+    el.value = ''
     if (!file) return
     // Looked up each time: the page may have been redrawn while the file was read.
     const say = (t) => { const s = $('#read-status'); if (s) s.textContent = t }
     say('Reading…')
-    try { resumeFile = file; review(await readResume(file)); say('') } catch (e) { say(e.message); toast(e.message) }
-    el.value = ''
+    try { const text = await readResume(file); say(''); await keepResume(text, file.name, file) } catch (e) { say(e.message); toast(e.message) }
   },
   'studio-job': (el) => {
     const s = state.profile.saved[+el.value]
@@ -514,7 +569,6 @@ const submits = {
   auth: async (form, value) => {
     const fd = new FormData(form), email = fd.get('email'), password = fd.get('password'), out = $('#auth-msg')
     out.textContent = 'Connecting…'
-    const guest = migrate(structuredClone(state.profile))
     if (value === 'recover') {
       if (!email) return (out.textContent = 'Enter your email first.')
       await recover(email)
@@ -523,24 +577,20 @@ const submits = {
     if (!(await signIn(email, password, value === 'signup'))) return (out.textContent = 'Check your email for a confirmation link, then sign in here.')
     closeModal()
     render()
-    const empty = !state.profile.saved.length && !state.profile.cv.some(Boolean) && !state.profile.faves.length
-    if (empty && (guest.saved.length || guest.cv.some(Boolean) || guest.faves.length || guest.have.length)) confirmBox('Move this browser’s work?', 'Your account is empty. Move the profile and saved roles from this browser into it? Only do this if they are yours.', 'Move', () => { importProfile(guest); clearGuest(); render() })
+    offerGuestWork(true)
   },
   'new-password': async (form) => { await setPassword(new FormData(form).get('password')); closeModal(); toast('Password updated') },
-  paste: (form) => { resumeFile = null; review(new FormData(form).get('text')) },
-  'apply-resume': async (form) => {
+  paste: (form) => keepResume(new FormData(form).get('text'), 'Pasted text'),
+  'apply-resume': (form) => {
     const fd = new FormData(form), p = state.profile
-    p.cv = fields.map((_, i) => fd.get('part' + i) || '')
     for (const k of textKeys) p[k] = String(fd.get(k) || '').trim()
+    p.cv = fields.map((_, i) => String(fd.get('part' + i) || '').replace(/\r\n?/g, '\n'))
     if (!p.cv[0]) p.cv[0] = p.name
-    p.have = [...new Set([...p.have, ...fd.getAll('skill')])]
+    // An unticked skill is one the user says they cannot show.
+    const kept = fd.getAll('skill'), offered = fd.getAll('offered')
+    p.have = [...new Set([...p.have.filter((s) => !offered.includes(s) || kept.includes(s)), ...kept])]
     for (const v of fd.getAll('exam')) { const [k, s] = v.split('|'); p.examStatus[k] = s }
-    closeModal()
-    if (resumeFile && state.session) {
-      try { p.resumeFile = await uploadResume(resumeFile) } catch { toast('Text saved. The file itself could not be stored.') }
-    }
-    resumeFile = null
-    save(); render()
+    closeModal(); save(); render(); toast('Saved')
   },
   'add-exam': (form) => {
     const name = String(new FormData(form).get('exam')).trim(), p = state.profile
@@ -667,7 +717,9 @@ async function start() {
   const listings = refresh(false)
   const type = await session
   render()
+  if (state.error) toast(state.error)
   if (type === 'recovery') actions['change-password']()
+  else offerGuestWork(false)
   await listings
   setInterval(() => { if (!$('#modal').open && ['matches', 'discover', 'dashboard', 'sources', 'notifications'].includes(route())) refresh(false) }, 30 * 60000)
 }

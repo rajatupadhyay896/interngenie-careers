@@ -3,8 +3,8 @@ import { copyFile, mkdir } from 'node:fs/promises'
 
 const font = (pkg, file) => `node_modules/@fontsource${pkg}/files/${file}`
 const files = {
-  'public/pdf.min.mjs': 'node_modules/pdfjs-dist/build/pdf.min.mjs',
-  'public/pdf.worker.min.mjs': 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+  'public/pdf.min.mjs': 'node_modules/pdfjs-dist/legacy/build/pdf.min.mjs',
+  'public/pdf.worker.min.mjs': 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',
   'public/mammoth.browser.min.js': 'node_modules/mammoth/mammoth.browser.min.js',
   'public/fonts/inter.woff2': font('-variable/inter', 'inter-latin-wght-normal.woff2'),
   'public/fonts/serif.woff2': font('/instrument-serif', 'instrument-serif-latin-400-normal.woff2'),

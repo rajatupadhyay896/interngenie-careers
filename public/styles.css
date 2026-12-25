@@ -133,9 +133,15 @@ tr:last-child td{border-bottom:0}
 #drawer li{padding:3px 0 3px 16px;position:relative}
 #drawer li::before{content:'';position:absolute;left:0;top:12px;width:6px;height:1px;background:var(--accent)}
 .description{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
-dialog{margin:auto;width:min(600px,calc(100% - 24px));max-height:88vh;background:var(--bg);color:var(--ink);border:1px solid var(--line2);border-radius:2px;padding:0}
+dialog{margin:auto;width:min(600px,calc(100% - 24px));max-height:88vh;max-height:88dvh;background:var(--bg);color:var(--ink);border:1px solid var(--line2);border-radius:2px;padding:0}
 dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog .title{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+dialog .title{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+/* The save button of a long form stays on screen. Flex, because a sticky grid item cannot leave its own row. */
+form:has(>.actions){display:flex;flex-direction:column}
+.actions{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 -20px;padding:12px 20px;background:var(--bg);border-top:1px solid var(--line)}
+.panel .actions{background:var(--sheet)}
+.pad:has(.actions){padding-bottom:0}
+.saved-cv{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;padding:14px 16px;border:1px solid var(--line);background:var(--bg);color:var(--soft);font-size:13px;line-height:1.6}
 dialog .pad{display:grid;gap:12px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:80;max-width:min(520px,92%)}
 #toast p{background:var(--ink);color:var(--bg);padding:9px 14px;font-size:13px}
