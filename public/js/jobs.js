@@ -1,4 +1,4 @@
-// Central listings: database first, then the published snapshot, then the live feed function.
+// Listings: the published snapshot (free to serve to any number of users), then the database copy, then the live feed function.
 import { enrich } from './lib/extract.js'
 import { merge } from './lib/dedupe.js'
 import { analyseListing, match, compare } from './lib/match.js'
@@ -43,7 +43,7 @@ export async function loadJobs() {
   feed.loading = true
   feed.error = ''
   try {
-    const data = await fromDatabase().catch(fromSnapshot).catch(fromFunction)
+    const data = await fromSnapshot().catch(fromDatabase).catch(fromFunction)
     Object.assign(feed, data)
   } catch (e) {
     feed.error = e.message

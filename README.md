@@ -13,7 +13,7 @@ India-focused internship discovery for students. Every student has their own acc
 | AI review (optional) | `netlify/functions/ai.mjs` | Needs `GEMINI_API_KEY` |
 | Extension | `extension/` | Saves the current tab for review |
 
-The app reads listings from the database if it is set up, then from the published snapshot, then from the original `jobs` function.
+The app reads the published snapshot first, which costs nothing however many people use it. If that fails it reads the database copy, then the original `jobs` function.
 
 ## Users
 
