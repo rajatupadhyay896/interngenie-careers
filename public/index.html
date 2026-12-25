@@ -46,12 +46,21 @@ let optional=/(?:preferred|desirable|advantage|optional|a plus|nice to have)/.te
 return {n,cs,met,desc:desc+(optional?' · preference mentioned':'')+(met?' · matches your record':' · check eligibility')}
 }
 function near(j){return (j.location||'').toLowerCase().includes((p.city||'Mumbai').toLowerCase())}
+const excluded=/\b(?:talent|recruit\w*|human resources?|hr|hrbp|hrms|hris|people (?:ops|operations|partner|team|experience|culture)|staffing|hiring|employer branding|campus ambassador|content (?:writing|creator)|customer (?:support|success|service)|social media|sales|business (?:growth|development)|lead generation|outbound|telecall\w*|marketing|software (?:engineer|developer)|graphic design\w*|full.?stack|front.?end|back.?end|web develop\w*|devops|android|wordpress|quant(?:itative)?[- ]research\w*)\b/i
+function roleIds(t,body){
+ if(excluded.test(t))return []
+ const title=t.replace(/[-_/]/g,' ').replace(/\s+/g,' ').trim()
+ const ids=tracks.flatMap((a,i)=>a[2].test(title)?[i]:[])
+ if(ids.length===1&&ids[0]===7&&!/\b(analyst|analytics|finance|risk|credit|fraud|underwriting|reconciliation|financial|payments? operations|lending operations)\b/i.test(title))return []
+ if(ids.length===1&&ids[0]===6&&/\b(web|design|product manager|support|account manager)\b/i.test(title))return []
+ if(!ids.length&&/^(?:summer |graduate |management |student |industrial )?(?:intern(?:ship)?|trainee|apprentice|analyst intern)$/i.test(title)){
+ const duties=body.split(/(?:responsibilities|what you.ll do|job description|your role|your tasks|about the role)/i)[1]?.slice(0,750)||''
+ if(!excluded.test(duties)&&/\b(financial model+ing|financial analysis|equity research|credit risk|actuarial pricing|financial statements|portfolio analysis|corporate finance|investment banking|economic research)\b/i.test(duties))return tracks.flatMap((a,i)=>a[2].test(duties)?[i]:[])
+ }
+ return ids
+}
 function analyse(j,p){
-let t=j.title||'',s=t+' '+(j.body||''),tags=detect(s),ids=tracks.flatMap((a,i)=>a[2].test(t)?[i]:[])
-if(!ids.includes(2)&&/\b(actuarial|cs\s*1|ifoa|iai)\b/i.test(j.body||''))ids.push(2)
-if(!ids.length&&/\b(analyst|research|intern|engineer|developer|trainee)\b/i.test(t))ids.push(...tracks.flatMap((a,i)=>a[2].test(j.body||'')?[i]:[]))
-if(!ids.length&&tags.some(k=>['SQL','R','Power BI'].includes(k)))ids.push(6)
-if(/\b(quant(?:itative)?[- ]research|sales|telecall\w*|business development|marketing|recruiter|graphic design|lead generation|full[- ]?stack|front[- ]?end|web develop\w*|android|wordpress)\b/i.test(t)||(/software|developer|devops|backend/i.test(t)&&!tracks[6][2].test(t)&&!tracks[0][2].test(t)))ids=[]
+let t=j.title||'',s=t+' '+(j.body||''),tags=detect(s),ids=roleIds(t,j.body||"")
 const paper=ids.includes(2)?exam(s,p):null,local=/mumbai|thane|vashi|nerul|belapur|panvel/i.test(j.location),remote=/remote|work from home|wfh/i.test(j.location)
 const pay=j.pay||'',paid=!/unpaid|no stipend|performance.based.only/i.test(pay)&&(/\bpaid\b/i.test(pay)||/(?:₹|rs\.?|inr)\s*[1-9]/i.test(pay)||/^[1-9][\d,]*(?:\s|$)/.test(pay))
 const ug=/undergrad|bachelor|b\.?\s?sc\b|pursuing (?:a |an )?(?:degree|graduation)|class of 2028/i.test(s)
