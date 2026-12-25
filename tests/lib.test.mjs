@@ -196,3 +196,17 @@ test('engineering and design titles stay hidden unless a student opts in', async
   for (const t of ['Data Engineer Internship', 'Machine Learning Engineer Internship', 'Summer Intern - Digital Risk Intern', 'Securities Analyst Intern', 'Business Analyst Internship']) assert.equal(excludedFamily(t), null, t)
   assert.equal(excludedFamily('DRAM Security Internship', ['engineering']), null)
 })
+
+test('CA and postgraduate conditions block students who lack them', async () => {
+  const { match } = await import('../public/js/lib/match.js')
+  const job = (title, body) => ({ title, company: 'A', location: 'Mumbai', body })
+  const bsc = { degree: 'B.Sc. Finance', cv: [], examStatus: {} }
+  const work = 'Perform financial analysis and maintain accounting records. '
+  const blocked = (j, p = bsc) => match(j, p).blockers.length > 0
+  assert.ok(blocked(job('CA Article Trainee Internship', work)))
+  assert.ok(blocked(job('Finance Intern', work + 'Requirements: Certified CA requirement indicated.')))
+  assert.ok(blocked(job('Accounting Intern', work + 'You have a postgraduate degree in Finance.')))
+  assert.ok(!blocked(job('Finance Intern', work + 'Candidates pursuing CA, CFA or MBA may apply.')))
+  assert.ok(!blocked(job('CA Article Trainee Internship', work), { ...bsc, examStatus: { 'CA Intermediate': 'passed' } }))
+  assert.ok(!blocked(job('Accounting Intern', work + 'You have a postgraduate degree.'), { ...bsc, degree: 'MBA Finance' }))
+})

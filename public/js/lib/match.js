@@ -26,7 +26,8 @@ const degreeFamily = (d = '') => [
 // Everything that depends only on the listing. Cache it; it never changes per user.
 export function analyseListing(job) {
   const d = assess(job.body), text = d.text
-  const elig = job.eligibility || readEligibility(job.title + '\n' + (job.body || ''))
+  // Read afresh so listings collected by an older version get the current rules.
+  const elig = readEligibility(job.title + '\n' + (job.body || ''))
   return {
     trackIds: d.ids, proof: d.proof, offTarget: d.off,
     skills: detect(text + '\n' + (job.skills || []).join(', ')),
@@ -96,7 +97,9 @@ export function match(job, profile, a = analyseListing(job)) {
   } else if (e.years.length) checks.push(`Asks for the ${e.years.join('/')} batch`)
   if (e.degrees.length) {
     const mine = degreeFamily(profile.degree)
-    if (profile.degree && e.degrees.every((d) => d === 'MBA / PGDM') && !mine.includes('MBA / PGDM')) blockers.push('Asks for MBA / PGDM students')
+    // Blocks only when MBA is demanded, not when it is one option among several.
+    const mbaOnly = /\b(?:mba|pgdm)\b/i.test(job.title) || /\b(?:mba|pgdm)(?: students?| candidates?)? only\b|\bonly (?:for )?(?:mba|pgdm)\b|\b(?:must be|should be|currently) (?:pursuing|enrolled in) (?:an? )?(?:mba|pgdm)\b(?!\s*(?:\/|,|or\b))/i.test(job.body || '')
+    if (mbaOnly && profile.degree && e.degrees.every((d) => d === 'MBA / PGDM') && !mine.includes('MBA / PGDM')) blockers.push('Asks for MBA / PGDM students')
     const ok = e.degrees.some((d) => mine.includes(d))
     if (ok) { checksDone.push(1); qualifications.push(`Degree: ${e.degrees.filter((d) => mine.includes(d)).join(', ')}`) }
     else checks.push(`Mentions ${e.degrees.join(', ')} backgrounds`)
@@ -105,6 +108,16 @@ export function match(job, profile, a = analyseListing(job)) {
     if (profile.cgpa) { const ok = +profile.cgpa >= e.cgpa; checksDone.push(ok ? 1 : 0); (ok ? qualifications : blockers).push(`Minimum CGPA ${e.cgpa}; yours is ${profile.cgpa}`) }
     else checks.push(`Minimum CGPA ${e.cgpa}`)
   }
+  if (e.ca) {
+    const levels = Object.keys(profile.examStatus || {}).filter((k) => /^CA /.test(k))
+    if (levels.some((k) => /Inter|Final/.test(k) && done.includes(k))) qualifications.push('CA level cleared')
+    else (levels.length || degreeFamily(profile.degree).includes('CA') ? checks : blockers).push('Asks for a CA candidate (articleship or qualified CA)')
+  }
+  if (e.postgrad) {
+    const hasPg = /\b(?:mba|pgdm|master|m\.?\s?sc|m\.?\s?com|m\.?\s?tech|post[- ]?graduat)/i.test(profile.degree || '')
+    if (!hasPg) (profile.degree ? blockers : checks).push('Asks for a postgraduate degree')
+  }
+  if (e.unconfirmed) checks.push('The listing says undergraduate eligibility is unconfirmed')
   if (e.experience >= 2) blockers.push(`Asks for ${e.experience}+ years of experience`)
   if (e.restricted) checks.push(`Restricted: “${e.restricted}”`)
   if (checksDone.length) parts.push({ key: 'eligibility', ratio: checksDone.reduce((x, y) => x + y, 0) / checksDone.length, detail: `${checksDone.filter(Boolean).length} of ${checksDone.length} stated requirements met` })

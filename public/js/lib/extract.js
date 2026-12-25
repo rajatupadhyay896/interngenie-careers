@@ -64,7 +64,11 @@ export function eligibility(text = '') {
   const cgpa = /(?:minimum |min\.? )?(?:cgpa|gpa)\s*(?:of|:|>=|≥|above)?\s*(\d(?:\.\d{1,2})?)\s*(?:\/\s*10|\+|or above|and above)?/i.exec(text)?.[1]
   const exp = /(?:minimum|at least|min\.?)\s*(\d{1,2})\+?\s*years?(?: of)?[^.\n]{0,30}experience|\b(\d{1,2})\s*\+\s*years?(?: of)?[^.\n]{0,30}experience/i.exec(text)
   const restricted = /\b(?:only (?:for )?(?:persons?|people|candidates?) with disabilit\w*|pwd only|women only|female candidates only|only for women|female only|male candidates only)\b/i.exec(text)?.[0]
-  return { degrees, years, cgpa: cgpa ? +cgpa : null, experience: exp ? +(exp[1] || exp[2]) : null, restricted: restricted || null }
+  // Phrases that make CA status a condition. "CA, CFA or MBA" style lists do not count.
+  const ca = /\bcertified ca\b|\barticle\s?ship\b|\barticled? (?:trainee|assistant|clerk)\b|\bca article\w*|\b(?:pursuing|qualified|must be(?: an?)?) ca\b(?!\s*(?:[,\/&]|or\b))|\bchartered accountants? (?:only|required)\b/i.test(text)
+  const postgrad = /\b(?:you have|requires?|required:?|must (?:have|hold))\s+(?:a |an )?(?:post[- ]?graduate|master.?s)\b(?![^.\n]{0,30}(?:preferred|plus))/i.test(text)
+  const unconfirmed = /undergraduate eligibility (?:is )?(?:unconfirmed|not (?:stated|confirmed))/i.test(text)
+  return { ca, postgrad, unconfirmed, degrees, years, cgpa: cgpa ? +cgpa : null, experience: exp ? +(exp[1] || exp[2]) : null, restricted: restricted || null }
 }
 
 export function enrich(job) {
