@@ -185,4 +185,12 @@ dialog .pad{display:grid;gap:12px}
 .kbd{font:10.5px var(--mono);color:var(--faint);border:1px solid var(--line2);padding:0 5px}
 #bar .search{min-width:220px;justify-content:space-between;color:var(--faint);font-weight:400}
 @media(max-width:860px){#bar .search{min-width:0;flex:1}#bar .search .kbd,#sync{display:none}#bar .spacer{display:none}}
+/* Phones: the search box gets the room. The theme switch moves into the menu. */
+.side-foot .theme-foot{display:none}
+@media(max-width:560px){
+  #bar{gap:6px;padding:0 10px}
+  #bar .theme-top,#bar .search .wide{display:none}
+  .side-foot .theme-foot{display:inline-flex}
+  .who-name{display:inline-block;max-width:64px;overflow:hidden;text-overflow:ellipsis}
+}
 #bar .search .row{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}

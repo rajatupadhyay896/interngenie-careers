@@ -70,14 +70,14 @@ function chrome() {
   const counts = { saved: state.profile.saved.filter((s) => s.stage === 'Saved').length, applications: state.profile.saved.filter((s) => s.stage !== 'Saved').length, notifications: unread }
   $('#side').innerHTML = html`<div class="brand">${icon('mark')}<span>Intern<b>Genie</b></span></div>
     <nav class="nav">${Object.entries(routes).map(([k, [label]]) => html`${(k === 'profile' || k === 'sources') && html`<hr>`}<a href="#/${k}" title="${label}" ${route() === k ? new Attr('aria-current="page"') : ''}>${icon(k === 'notifications' ? 'bell' : k)}<span>${label}</span>${counts[k] ? html`<span class="count">${counts[k]}</span>` : ''}</a>`)}</nav>
-    <div class="side-foot"><button class="quiet" data-action="collapse" id="collapse" aria-label="Collapse sidebar">${icon('panel')}<span>Collapse</span></button></div>`
+    <div class="side-foot"><button class="quiet" data-action="collapse" id="collapse" aria-label="Collapse sidebar">${icon('panel')}<span>Collapse</span></button><button class="quiet theme-foot" data-action="theme">Switch to ${document.documentElement.dataset.theme === 'paper' ? 'Ink' : 'Paper'}</button></div>`
   const who = state.session?.user?.email
   $('#bar').innerHTML = html`<button class="quiet icon" data-action="menu" id="menu" aria-label="Menu">${icon('menu')}</button>
-    <button class="search" data-action="palette"><span class="row">${icon('discover')}Search or jump</span><span class="kbd">${/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</span></button>
+    <button class="search" data-action="palette" aria-label="Search or jump"><span class="row">${icon('discover')}<span>Search<span class="wide"> or jump</span></span></span><span class="kbd">${/Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</span></button>
     <span class="spacer"></span><span class="label" id="sync" role="status">${state.sync}</span>
     <button class="quiet icon" data-action="refresh" aria-label="Refresh listings" title="Refresh listings">${icon('refresh')}</button>
-    <button class="quiet" data-action="theme" title="Switch theme (t)">${document.documentElement.dataset.theme === 'paper' ? 'Ink' : 'Paper'}</button>
-    ${who ? html`<button data-action="go" data-to="settings" title="${who}">${who.split('@')[0].slice(0, 14)}</button>` : html`<button class="primary" data-action="account">Sign in</button>`}`
+    <button class="quiet theme-top" data-action="theme" title="Switch theme (t)">${document.documentElement.dataset.theme === 'paper' ? 'Ink' : 'Paper'}</button>
+    ${who ? html`<button data-action="go" data-to="settings" title="${who}"><span class="who-name">${who.split('@')[0].slice(0, 14)}</span></button>` : html`<button class="primary" data-action="account">Sign in</button>`}`
   tape()
 }
 // Small helper so a whole attribute can be emitted through html``.
