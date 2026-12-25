@@ -92,7 +92,8 @@ export const workday = (cfg) => boards(cfg.workday, 'workday', async ({ company,
   const api = `https://${host}/wday/cxs/${tenant}/${site}`
   const found = []
   for (let offset = 0; offset < 200; offset += 20) {
-    const v = await getJson(`${api}/jobs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: 'intern India' }) })
+    // One attempt only: a 429 here is the employer's limit, so report it and leave it alone.
+    const v = await getJson(`${api}/jobs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: 'intern India' }) }, 1)
     found.push(...v.jobPostings)
     // Workday only reports the total on the first page.
     if (v.jobPostings.length < 20) break

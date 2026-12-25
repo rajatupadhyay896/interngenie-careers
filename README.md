@@ -23,7 +23,7 @@ A signed-out visitor works in browser storage only. Signing in offers to move th
 
 ## Sources
 
-Automated: Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Workable, Unstop's public listing API, Jobicy. Adzuna needs a free API key.
+Automated: Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Unstop's public listing API, Jobicy. Adzuna needs a free API key. Workday is only partly covered: most of the configured employers answer GitHub's servers with a rate-limit error, which is respected and reported.
 
 Through your own job alerts: LinkedIn, Naukri, Internshala, Indeed, Glassdoor, Foundit, Wellfound. These are not scraped. The collector reads alert emails from a mailbox you control.
 

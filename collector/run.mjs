@@ -13,7 +13,8 @@ export const idFor = (url) => createHash('sha1').update(canonicalUrl(url)).diges
 export function reconcile(previous, results, now = new Date()) {
   const at = now.toISOString(), today = at.slice(0, 10)
   const prior = new Map((previous.records || []).map((r) => [r.id, r]))
-  const health = { ...(previous.health || {}) }
+  // Sources that no longer exist are dropped from the report.
+  const health = Object.fromEntries(Object.entries(previous.health || {}).filter(([n]) => n in results))
   const next = new Map(), complete = new Set(), failed = new Set()
 
   for (const [name, res] of Object.entries(results)) {
