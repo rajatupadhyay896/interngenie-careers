@@ -65,6 +65,7 @@ const workSignals=[
 /\b(insurance (?:policies|products?|claims?|premiums?|pricing)|reinsurance|pension funds?|underwriting|claims analysis)\b/i,
 /\b(financial advisory|economic advisory|market sizing|business valuation|financial consulting|industry research|market research|restructuring|transaction services|management consulting)\b/i,
 /\b(fp&a|budget\w*|cost analysis|pricing analysis|variance analysis|financial model\w*|financial planning|cash flow forecasts?|forecasting|project finance|business finance|profitability|financial projections?)\b/i]
+const unrelated=/\b(?:employee (?:onboarding|documentation|experience|benefits)|offboarding|onboarding and offboarding|exit formalities|interview coordination|payroll operations|personnel files|purchase requisitions?|supplier (?:selection|relationships?|negotiations?|sourcing)|procurement|potential suppliers|sourcing (?:&|and) market research|audit requirements|training academy|audit reports pending|iso 22000|brcgs|fssc|second party audits|certificate preparation|portal management|quality audits?|customer (?:& other )?audits?|audit reminders?|salary advance|loan policies|financial help|health coverage|medical insurance|comprehensive insurance|life insurance cover|insurance benefits|insurance coverage|retirement benefits|employee loans?|free meals|paid time off)\b/i
 const noise=/\b(talent acquisition|recruit\w*|(?:source|shortlist|screen|interview|sourcing|screening) (?:potential |qualified )?(?:candidates?|applicants?|resumes?|cvs?)|hiring (?:needs|managers?|process)|candidate (?:sourcing|pipeline|experience)|staffing|human resources|hr operations|hr analytics|employee engagement|people operations|campus hiring|job postings?|interview scheduling|payroll recruitment|cold call\w*|telecall\w*|lead generation|sales targets?|sell(?:ing)? (?:insurance|loans?|policies|financial products)|business development|sales pitch\w*|digital marketing|seo|social media|advertising campaigns?|customer support|quant(?:itative)?[- ]research\w*)\b/i
 const act=/\b(?:analy[sz]\w*|review\w*|creat\w*|work(?:ing)? (?:on|in|with|as)|perform\w*|maintain\w*|prepar\w*|support\w*|assist\w*|conduct\w*|build\w*|develop\w*|evaluat\w*|manag\w*|reconcil\w*|track\w*|assess\w*|monitor\w*|process\w*|model\w*|report\w*|research\w*|calculat\w*|design\w*|draft\w*|forecast\w*|execut\w*|undertak\w*|validat\w*|responsible for|contribute to|automate|visuali[sz]\w*|collect\w*|present\w*|conduct\w*|extract\w*|provide|learn|participate|help|use|using|implement\w*)\b/i
 function assess(body){
@@ -73,10 +74,13 @@ function assess(body){
  for(let line of lines){
  line=line.replace(/^[-–*\d.)\s]+/,'').trim()
  if(!line)continue
+ if(/^(?:perks and benefits|benefits and perks|perks of working|what.s in it for you|what you.ll get|life at |why join|what we provide|compensation and benefits)/i.test(line)){zone='ignore';continue}
+ if(/^(?:on the job|what will you do|role responsibilities|areas of responsibility|what you.ll be doing|scope of work|responsibilities include|key accountabilities|the role)\b/i.test(line))zone='duties'
  const h=line.match(/^(?:your |key |main |core |job |primary |essential |internship |day.to.day )?(responsibilities|duties|tasks|what you(?:'|’)?ll (?:do|work on)|what you will do|description|role overview|job summary|about the role|role and responsibilities|roles? & responsibilities|qualifications?|requirements?|skills|eligibility|what you bring|what we.re looking for|about us|about the company|company description|who we are|benefits|perks|what we offer|about the team|additional information)\s*(?:[:–-]|$)/i)
  if(h){zone=/qualifi|requirements|skills|eligibility|what you bring|looking for/i.test(h[1])?'requirements':/about us|company|who we|benefits|perks|we offer|about the team|additional information/i.test(h[1])?'ignore':'duties';line=line.slice(h[0].length).trim()}
  if(!line)continue
  if(/^(we are (?:a |an |one |the )|our (company|clients?|firm|platform|mission|business)|as (?:a|an) (?:global|leading)|about [A-Z])|is (?:a |an |one of )?(?:global|leading|india.s|fintech|financial services|investment bank)|equal opportunity|diversity|reasonable accommodation|founded in|headquartered|our products|across the world/i.test(line))continue
+ if(unrelated.test(line)){if(zone!=="ignore"&&/supplier|procurement|offboarding|hiring|training academy|second party audits|interview coordination|portal management|certificate preparation/i.test(line))negative++;continue}
  if(noise.test(line)){if(zone!=='requirements'&&zone!=='ignore')negative++;if(/quant(?:itative)?[- ]research/i.test(line))quant=true;continue}
  const role=/\b(?:intern(?:ship)? (?:with|in|for|on|at|as|–|-)|(?:investment banking|finance|actuarial|risk|equity research|accounting|business analytics|data analyst|tax|audit|financial analyst) intern(?:ship)?|join (?:our|the)|you will|you.ll|responsibilities include)\b/i.test(line)
  if(zone==='ignore'&&!role)continue
@@ -88,6 +92,8 @@ function assess(body){
  let matches=workSignals.flatMap((r,i)=>r.test(line)?[i]:[])
  if(role)tracks.forEach((t,i)=>{if(t[2].test(line)&&!matches.includes(i))matches.push(i)})
  if(!matches.length)continue
+ if(!role&&!act.test(line)&&line.split(/\s+/).length<5)continue
+ if(!role&&matches.every(i=>[13,16].includes(i))&&!/\b(?:financial|finance|accounting|account[s]? |financial statements|invoice processing|ledger|journal|gst|tax|transfer pricing|balance sheet|investments?|capital markets|statutory audit|internal audit|financial audit|business valuation|valuation|economics?|policy research|audit of accounts|reconcil\w*|due diligence|costs?|equity|bank reconciliation|audit testing|audit procedures|industry analysis|macroeconomic|auditing financial|receivables|payables|industry research)\b/i.test(line))continue
  if(matches.length===1&&matches[0]===6&&!act.test(line)&&!role&&!/analytics|analysis|visuali[sz]ation|dashboard/i.test(line))continue
  matches.forEach(i=>ids.add(i));relevant.push(line)
  const index=Math.max(0,line.search(workSignals[matches[0]])-80)
@@ -157,7 +163,7 @@ function contacts(j){
 }
 function outreach(j){
  const list=contacts(j)
- if(!list.length)return '<p class=small>No recruiting contact listed.</p>'
+ if(!list.length)return '<p class=small>No explicit recruiting contact found.</p>'
  const subject='Application for '+j.title.replace(/[\r\n]/g,' ').slice(0,110)
  const text='Hello, I’m interested in the '+j.title.slice(0,100)+' position at '+j.company.slice(0,80)+'.'+(j.matched.length?' My relevant skills include '+j.matched.slice(0,4).join(', ')+'.':'')+' Could you please confirm the application process?'+(p.cv?.[0]?'\n\n'+p.cv[0].slice(0,70):'')
  return '<details><summary>Recruiting contacts · '+list.length+'</summary><p class=small>Check the posting before contacting anyone. Review and send in your mail or messaging app. Attach your resume manually.</p>'+list.map(({mail,wa,val,around})=>'<p>'+esc(val)+'</p><small>'+esc(around)+'</small><div class=flex>'+(mail?'<a href="mailto:'+enc(val).replace('%40','@')+'?subject='+enc(subject)+'&amp;body='+enc(text)+'">Email ↗</a>'+link('https://mail.google.com/mail/?view=cm&fs=1&to='+enc(val)+'&su='+enc(subject)+'&body='+enc(text),'Gmail'):'<a href="tel:'+val+'">Call ↗</a>'+(wa?link('https://wa.me/'+val.slice(1)+'?text='+enc(text),'WhatsApp'):''))+'</div>').join('')+'</details>'
@@ -172,16 +178,23 @@ const ug=/undergrad|bachelor|b\.?\s?sc\b|pursuing (?:a |an )?(?:degree|graduatio
 const matched=tags.filter(k=>p.have.includes(k)),gap=tags.filter(k=>!p.have.includes(k))
 const cv=(p.cv||[]).join(' '),cvTracks=ids.filter(i=>tracks[i][2].test(cv)),preferred=ids.some(i=>p.faves?.includes(i))
 const evidence=[...certs.map(k=>'Exam mentioned · '+k),preferred?'Preferred track':'',cvTracks.length?'Resume overlaps '+tracks[cvTracks[0]][0]:'',matched.length?matched.length+' skill matches':'',near(j)?'Preferred city':remote?'Remote':'',paid?'Paid':'',ug?'Undergraduate terms':''].filter(Boolean)
-const personal=!!(certs.length||matched.length||cvTracks.length||preferred)
-const score=Math.min(5,certs.length*3)+(preferred?5:0)+(cvTracks.length?4:0)+(tags.length?6*matched.length/tags.length:0)+Math.min(4,matched.length)+(paper?.met?2:0)+(ids.some(i=>p.faves?.includes(i))?1:ids.length?1:0)+(near(j)||remote?3:0)+(paid?2:0)+(ug?1:0)+(paper&&!paper.met?-7:0)
+const credentialFit=confirmed().filter(k=>{
+ const name=k.split(' · ')[0]
+ const relevant={'NISM XV':[4],'NISM XV-B':[4],'NISM VIII':[5,11],'NISM IX':[0],'NISM VII':[1,12],'NISM I':[5],'NISM IV':[5],'NISM XIII':[5,11],'NISM XVI':[11],'NISM XXIV':[14],'NISM III-A':[14],'NISM VI':[12],'NISM XVII':[10,15]}
+ const codes=/^CFA /.test(name)?[0,4,5,9,10]:/^FRM /.test(name)?[1,5,11]:exams.Actuarial.includes(k)?[2,15]:/^NISM (XIX-)/.test(name)?[9]:/^NISM (V-|X-|XXI-)/.test(name)?[10]:relevant[name]||[]
+ return codes.some(i=>ids.includes(i))&&!certs.includes(k)
+})
+if(credentialFit.length)evidence.push('Related study · '+credentialFit.map(k=>k.split(' · ')[0]).join(', '))
+const personal=!!(credentialFit.length||certs.length||matched.some(k=>!['Communication','Excel','PowerPoint'].includes(k))||matched.length>=2||cvTracks.length||preferred)
+const score=(credentialFit.length?2:0)+Math.min(5,certs.length*3)+(preferred?5:0)+(cvTracks.length?4:0)+(tags.length?6*matched.length/tags.length:0)+Math.min(4,matched.length)+(paper?.met?2:0)+(ids.some(i=>p.faves?.includes(i))?1:ids.length?1:0)+(near(j)||remote?3:0)+(paid?2:0)+(ug?1:0)+(paper&&!paper.met?-7:0)
 return {...j,ids,paper,local,remote,paid,ug,matched,gap,score,evidence,personal,proof,uncertain}
 }
 const $=x=>document.getElementById(x),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),tag=(x,c='')=>'<span class="tag '+c+'">'+esc(x)+'</span>',link=(u,n)=>/^https?:\/\//i.test(u)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(u)+'">'+esc(n)+' ↗</a>':'',enc=encodeURIComponent
 let key='genie.guest.v2';let p=JSON.parse(localStorage.getItem(key)||'null')||{cs:false,count:0,have:[],saved:[],feed:[],when:''}
-Object.assign(p,{feed:[],when:''},JSON.parse(sessionStorage.getItem('ig.feed.3')||'{}'));let db=[],page=4,track=-1,place='all',paper='all',paid=false,ug=false,q='',visible=[],status='',localMsg='',queryMode=0
+Object.assign(p,{feed:[],when:''},JSON.parse(sessionStorage.getItem('ig.feed.4')||'{}'));let db=[],page=4,track=-1,place='all',paper='all',paid=false,ug=false,q='',visible=[],status='',localMsg='',queryMode=0
 const save=()=>{try{syncSave()}catch{$('info').textContent='Storage full. Changes may not persist.'}}
 const id=j=>j.url||[j.title,j.company,j.location].join('|').toLowerCase()
-const jobs=()=>[...new Map([...db,...p.feed,...p.saved].map(j=>[id(j),j])).values()].map(j=>analyse(j,p)).sort((a,b)=>b.score-a.score)
+const jobs=()=>[...new Map([...db,...p.feed,...p.saved].map(j=>[id(j),j])).values()].filter((j,i,arr)=>j.stage||!arr.some((x,n)=>(n<i||x.stage)&&x!==j&&x.title===j.title&&x.company===j.company&&x.location===j.location&&x.body===j.body)).map(j=>analyse(j,p)).sort((a,b)=>b.score-a.score)
 const options=(list,val)=>list.map(([v,n])=>'<option value="'+v+'" '+(val===v?'selected':'')+'>'+n+'</option>').join('')
 const stages=['Saved','Applied','Interview','Offer','Closed']
 function search(){
@@ -196,7 +209,7 @@ return feedInfo()+'<div class="box hero"><div class=eyebrow>External searches ·
 }
 function card(j,i){
 const a=j.paper,isSaved=j.stage,required=j.matched.length+j.gap.length
-return '<article><div class=row><div><small>'+esc(j.source)+' · '+esc(j.company)+'</small><h3>'+esc(j.title)+'</h3></div>'+(isSaved?'<select aria-label="Application status" onchange="change('+i+',this.value)">'+options(stages.map(s=>[s,s]),j.stage)+'</select>':'<button onclick="change('+i+',stages[0])">Save</button>')+'</div><p>'+esc(j.location||'Location unclear')+' · '+esc(j.pay||'Stipend unclear')+'</p><div class=flex>'+j.ids.map(k=>tag(tracks[k][0],'muted')).join('')+(a?tag(a.desc,a.met?'':'warn'):j.ids.includes(2)?tag('Paper requirement unknown','warn'):'')+(j.ug?tag('Undergraduate terms mentioned'):'')+'</div>'+(j.proof.length?'<div class=proof><small>From the job description</small>'+j.proof.map(v=>'<p>“'+esc(v)+'”</p>').join('')+'</div>':tag('Duties unverified · excluded from Best matches','warn'))+(j.evidence.length?'<p class=small>'+esc(j.evidence.join(' · '))+'</p>':'')+(required?'<p class=small>'+j.matched.length+' of '+required+' detected skills confirmed</p><div class=flex>'+j.matched.map(k=>tag('✓ '+k)).join('')+j.gap.map(k=>tag(k,'muted')).join('')+'</div>':'<p class=small>No skills detected. Add the full requirements for a closer match.</p>')+outreach(j)+(j.body?'<details><summary>Read requirements</summary><p style="white-space:pre-wrap">'+esc(j.body)+'</p></details>':'')+'<div class=flex>'+link(j.url,'View posting')+'<button class=link onclick="edit('+i+')">Edit details</button>'+(isSaved?'<button class="link right" onclick="removeJob('+i+')">Remove</button>':'')+'</div></article>'
+return '<article><div class=row><div><small>'+esc(j.source)+' · '+esc(j.company)+'</small><h3>'+esc(j.title)+'</h3></div>'+(isSaved?'<select aria-label="Application status" onchange="change('+i+',this.value)">'+options(stages.map(s=>[s,s]),j.stage)+'</select>':'<button onclick="change('+i+',stages[0])">Save</button>')+'</div><p>'+esc(j.location||'Location unclear')+' · '+esc(j.pay||'Stipend unclear')+'</p><div class=flex>'+j.ids.map(k=>tag(tracks[k][0],'muted')).join('')+(a?tag(a.desc,a.met?'':'warn'):j.ids.includes(2)?tag('Paper requirement unknown','warn'):'')+(/\b(?:only (?:for )?(?:persons?|people|candidates?) with disabilit\w*|pwd only|women only|female candidates only|only for women|female only|only for (?:ca|mba)|only (?:ca|mba) (?:candidates|students))\b/i.test(j.title+' '+j.body)?tag('Restricted eligibility · check posting','warn'):'')+(j.ug?tag('Undergraduate terms mentioned'):'')+'</div>'+(j.proof.length?'<div class=proof><small>From the job description</small>'+j.proof.map(v=>'<p>“'+esc(v)+'”</p>').join('')+'</div>':tag('Duties unverified · excluded from Best matches','warn'))+(j.evidence.length?'<p class=small>'+esc(j.evidence.join(' · '))+'</p>':'')+(required?'<p class=small>'+j.matched.length+' of '+required+' detected skills confirmed</p><div class=flex>'+j.matched.map(k=>tag('✓ '+k)).join('')+j.gap.map(k=>tag(k,'muted')).join('')+'</div>':'<p class=small>No skills detected. Add the full requirements for a closer match.</p>')+outreach(j)+(j.body?'<details><summary>Read requirements</summary><p style="white-space:pre-wrap">'+esc(j.body)+'</p></details>':'')+'<div class=flex>'+link(j.url,'View posting')+'<button class=link onclick="edit('+i+')">Edit details</button>'+(isSaved?'<button class="link right" onclick="removeJob('+i+')">Remove</button>':'')+'</div></article>'
 }
 function results(){
 visible=jobs().filter(j=>page===1?j.stage:track===-2?j.uncertain:j.ids.length&&(track<0||j.ids.includes(track))&&(!paid||j.paid)&&(!ug||j.ug)&&(place==='all'||place==='india'||place==='local'&&(j.local||j.remote)||place==='navi'&&/navi mumbai|nerul|vashi|belapur|panvel/i.test(j.location)||place==='remote'&&j.remote)&&(paper==='all'||paper==='cs'&&j.paper?.cs||paper==='one'&&j.paper?.n===1||paper==='met'&&j.paper?.met)&&[j.title,j.body,j.company,j.location,...j.matched,...j.gap].join(' ').toLowerCase().includes(q.toLowerCase()))
@@ -238,7 +251,7 @@ async function fetchJobs(){
  try{
  report=await Promise.all(channels.map(async source=>{
  try{
- const res=await fetch('/.netlify/functions/jobs?v=3&source='+source,{signal:AbortSignal.timeout(22000)})
+ const res=await fetch('/.netlify/functions/jobs?v=4&source='+source,{signal:AbortSignal.timeout(22000)})
  if(!res.ok)throw Error()
  const data=await res.json()
  return {...data,source}
@@ -250,12 +263,12 @@ async function fetchJobs(){
  p.feed=Array.from(new Map(incoming.map(j=>[id(j),j])).values())
  p.when=new Date().toLocaleString()
  status=ok.length+' of 4 networks responded · '+p.feed.length+' listings before matching'
- try{sessionStorage.setItem('ig.time',Date.now());sessionStorage.setItem('ig.feed.3',JSON.stringify({feed:p.feed,when:p.when}))}catch{}
+ try{sessionStorage.setItem('ig.time',Date.now());sessionStorage.setItem('ig.feed.4',JSON.stringify({feed:p.feed,when:p.when}))}catch{}
  }else status='No feeds responded. Showing previously saved results.'
  }finally{running=false;$('refresh').disabled=false;if([0,4].includes(page))render();else $('info').textContent=status}
 }
 function best(){
- const ready=p.cv?.some(Boolean)||p.have.length||p.faves?.length
+ const ready=p.cv?.some(Boolean)||p.have.length||p.faves?.length||confirmed().length
  const list=jobs().filter(j=>j.ids.length&&!['Applied','Closed','Offer','Interview'].includes(j.stage))
  visible=list.filter(j=>!ready||j.personal)
  const who=p.cv?.[0]?.trim()
